@@ -3,17 +3,41 @@
 // Estado de edicion `est`:
 //   mapa   : por cada cuadro de la linea de tiempo ACTUAL, de que cuadro (fraccionario) del audio
 //            original sale. Un valor negativo (-1) significa SILENCIO.
-//   semis  : cambio de tono en semitonos, por cuadro
+//   semis  : cambio de tono en semitonos, por cuadro (afinar, ir a una nota, dibujar el tono)
 //   form   : razon de formantes (1 = sin cambio), por cuadro
+//   gain   : volumen (1 = sin cambio), por cuadro (fades y volumen)
+//   vib    : vibrato agregado, en semitonos, por cuadro. Va aparte de `semis` para que se pueda
+//            afinar y poner vibrato en cualquier orden, y quitarlo sin perder el resto.
 //   cortes : lista ordenada de indices de cuadro donde hay una frontera entre segmentos
 //            (un corte en c separa el cuadro c-1 del c)
 // Estirar, cortar, mover y borrar son solo operaciones sobre estos arreglos. El audio se
-// sintetiza despues con WORLD siguiendo el estado.
+// sintetiza despues con WORLD siguiendo el estado (tono = semis + vib) y al final se le aplica
+// el volumen (gain).
 (function (root) {
   'use strict';
 
   const SILENCIO = -1;
   const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // Canales por cuadro ademas del mapa, con su valor neutro. Todo lo que recorre "los canales"
+  // (estirar, mover, borrar, copiar, proyecto) usa esta lista: agregar uno nuevo es agregarlo aca.
+  const CANALES = { semis: 0, form: 1, gain: 1, vib: 0 };
+  const NOMBRES_CANALES = Object.keys(CANALES);
+
+  // El canal k de est, o uno neutro si ese estado es de una version anterior y no lo tiene.
+  function canal(est, k) {
+    return est[k] && est[k].length === est.mapa.length ? est[k] : new Float64Array(est.mapa.length).fill(CANALES[k]);
+  }
+  // Igual que canal, pero lo deja guardado en est para poder modificarlo.
+  function canalMut(est, k) {
+    if (!est[k] || est[k].length !== est.mapa.length) est[k] = canal(est, k);
+    return est[k];
+  }
+  function asegurarCanales(est) {
+    for (const k of NOMBRES_CANALES) canalMut(est, k);
+    if (!est.cortes) est.cortes = [];
+    return est;
+  }
 
   // Interpola arr en la posicion fraccionaria p SIN cruzar un corte (ahi hay un salto de contenido).
   // esMapa: ademas no interpola contra un silencio.
@@ -29,14 +53,16 @@
   }
 
   function estadoInicial(n) {
-    const mapa = new Float64Array(n), semis = new Float64Array(n), form = new Float64Array(n);
-    for (let i = 0; i < n; i++) { mapa[i] = i; form[i] = 1; }
-    return { mapa, semis, form, cortes: [] };
+    const est = { mapa: new Float64Array(n), cortes: [] };
+    for (let i = 0; i < n; i++) est.mapa[i] = i;
+    for (const k of NOMBRES_CANALES) est[k] = new Float64Array(n).fill(CANALES[k]);
+    return est;
   }
 
   function copiar(est) {
-    return { mapa: est.mapa.slice(), semis: est.semis.slice(), form: est.form.slice(),
-             cortes: (est.cortes || []).slice() };
+    const e = { mapa: est.mapa.slice(), cortes: (est.cortes || []).slice() };
+    for (const k of NOMBRES_CANALES) e[k] = canal(est, k).slice();
+    return e;
   }
 
   function limpiarCortes(lista, n) {
@@ -55,7 +81,8 @@
     const total = conservar ? a + largo + (ultimo - b) + 1 : largo + 1;
     const out = Math.max(2, Math.floor(total));
     const setC = new Set(est.cortes || []);
-    const mapa = new Float64Array(out), semis = new Float64Array(out), form = new Float64Array(out);
+    const nuevo = { mapa: new Float64Array(out) }, orig = {};
+    for (const k of NOMBRES_CANALES) { nuevo[k] = new Float64Array(out); orig[k] = canal(est, k); }
     for (let j = 0; j < out; j++) {
       let s;
       if (conservar) {
@@ -66,9 +93,8 @@
         s = a + j / factor;
       }
       s = limitar(s, 0, ultimo);
-      mapa[j] = muestrear(est.mapa, s, setC, true);
-      semis[j] = muestrear(est.semis, s, setC, false);
-      form[j] = muestrear(est.form, s, setC, false);
+      nuevo.mapa[j] = muestrear(est.mapa, s, setC, true);
+      for (const k of NOMBRES_CANALES) nuevo[k][j] = muestrear(orig[k], s, setC, false);
     }
     const nc = [];
     for (const c of est.cortes || []) {
@@ -80,8 +106,9 @@
         nc.push((c - a) * factor);
       }
     }
+    nuevo.cortes = limpiarCortes(nc, out);
     return {
-      est: { mapa, semis, form, cortes: limpiarCortes(nc, out) },
+      est: nuevo,
       nuevoA: conservar ? a : 0,
       nuevoB: (conservar ? a : 0) + largo,
     };
@@ -124,14 +151,24 @@
     const ns = Math.max(0, c0 + delta);
     if (len < 1 || ns === c0) return null;
     const ne = ns + len, N = Math.max(n, ne);
-    const mapa = new Float64Array(N).fill(SILENCIO);
-    const semis = new Float64Array(N), form = new Float64Array(N).fill(1);
-    mapa.set(est.mapa); semis.set(est.semis); form.set(est.form);
-    const sm = est.mapa.slice(c0, c1), ss = est.semis.slice(c0, c1), sf = est.form.slice(c0, c1);
-    for (let j = c0; j < c1; j++) { mapa[j] = SILENCIO; semis[j] = 0; form[j] = 1; }
-    mapa.set(sm, ns); semis.set(ss, ns); form.set(sf, ns);
+    const nuevo = { mapa: new Float64Array(N).fill(SILENCIO) };
+    nuevo.mapa.set(est.mapa);
+    const trozo = { mapa: est.mapa.slice(c0, c1) };
+    for (const k of NOMBRES_CANALES) {
+      const o = canal(est, k);
+      nuevo[k] = new Float64Array(N).fill(CANALES[k]);
+      nuevo[k].set(o);
+      trozo[k] = o.slice(c0, c1);
+    }
+    for (let j = c0; j < c1; j++) {   // donde estaba queda en silencio y con valores neutros
+      nuevo.mapa[j] = SILENCIO;
+      for (const k of NOMBRES_CANALES) nuevo[k][j] = CANALES[k];
+    }
+    nuevo.mapa.set(trozo.mapa, ns);
+    for (const k of NOMBRES_CANALES) nuevo[k].set(trozo[k], ns);
     const lista = (est.cortes || []).concat([c0, c1, ns, ne]).filter((c) => !(c > ns && c < ne));
-    return { est: { mapa, semis, form, cortes: limpiarCortes(lista, N) }, c0: ns, c1: ne };
+    nuevo.cortes = limpiarCortes(lista, N);
+    return { est: nuevo, c0: ns, c1: ne };
   }
 
   // Borra los cuadros [c0, c1). Con cerrar=true se cierra el hueco; si no, queda silencio.
@@ -144,20 +181,27 @@
     if (cerrar) {
       const d = c1 - c0, N = n - d;
       if (N < 2) return null;
-      const mapa = new Float64Array(N), semis = new Float64Array(N), form = new Float64Array(N);
-      mapa.set(est.mapa.subarray(0, c0)); mapa.set(est.mapa.subarray(c1), c0);
-      semis.set(est.semis.subarray(0, c0)); semis.set(est.semis.subarray(c1), c0);
-      form.set(est.form.subarray(0, c0)); form.set(est.form.subarray(c1), c0);
+      const nuevo = { mapa: new Float64Array(N) };
+      nuevo.mapa.set(est.mapa.subarray(0, c0)); nuevo.mapa.set(est.mapa.subarray(c1), c0);
+      for (const k of NOMBRES_CANALES) {
+        const o = canal(est, k);
+        nuevo[k] = new Float64Array(N);
+        nuevo[k].set(o.subarray(0, c0)); nuevo[k].set(o.subarray(c1), c0);
+      }
       const lista = [];
       for (const c of est.cortes || []) {
         if (c <= c0) lista.push(c);
         else if (c >= c1) lista.push(c - d);
       }
       lista.push(c0);
-      return { est: { mapa, semis, form, cortes: limpiarCortes(lista, N) } };
+      nuevo.cortes = limpiarCortes(lista, N);
+      return { est: nuevo };
     }
     const e = copiar(est);
-    for (let j = c0; j < c1; j++) { e.mapa[j] = SILENCIO; e.semis[j] = 0; e.form[j] = 1; }
+    for (let j = c0; j < c1; j++) {
+      e.mapa[j] = SILENCIO;
+      for (const k of NOMBRES_CANALES) e[k][j] = CANALES[k];
+    }
     e.cortes = limpiarCortes(e.cortes.concat([c0, c1]), n);
     return { est: e };
   }
@@ -173,33 +217,159 @@
     return fr < 0.5 ? a : b;
   }
 
-  // Curva de tono actual (Hz por cuadro) con los cambios de semitonos aplicados.
+  // Curva de tono actual (Hz por cuadro) con los cambios de semitonos y el vibrato aplicados.
+  // Con conCambios = false devuelve el tono original.
   function curvaPitch(f0, est, conCambios) {
     const n = est.mapa.length, out = new Float64Array(n);
+    const semis = canal(est, 'semis'), vib = canal(est, 'vib');
     for (let j = 0; j < n; j++) {
       if (est.mapa[j] < 0) { out[j] = 0; continue; }
       const f = f0En(f0, est.mapa[j]);
-      out[j] = f > 0 ? (conCambios === false ? f : f * Math.pow(2, est.semis[j] / 12)) : 0;
+      out[j] = f > 0 ? (conCambios === false ? f : f * Math.pow(2, (semis[j] + vib[j]) / 12)) : 0;
     }
+    return out;
+  }
+
+  // Cambio de tono total por cuadro (semitonos + vibrato): lo que se le pasa a WORLD.
+  function semitonosTotales(est) {
+    const semis = canal(est, 'semis'), vib = canal(est, 'vib'), out = new Float64Array(semis.length);
+    for (let j = 0; j < out.length; j++) out[j] = semis[j] + vib[j];
     return out;
   }
 
   // Fija el tono de los cuadros [desde, hasta] a `hz` (solo donde hay voz).
   function fijarTono(est, f0, desde, hasta, hz) {
-    const n = est.mapa.length;
+    const n = est.mapa.length, semis = canalMut(est, 'semis');
     const j0 = limitar(Math.floor(desde), 0, n - 1);
     const j1 = limitar(Math.ceil(hasta), 0, n - 1);
     for (let j = j0; j <= j1; j++) {
       if (est.mapa[j] < 0) continue;
       const base = f0En(f0, est.mapa[j]);
-      if (base > 0) est.semis[j] = 12 * Math.log2(hz / base);
+      if (base > 0) semis[j] = 12 * Math.log2(hz / base);
     }
   }
 
-  // Vuelve al tono original en los cuadros [a, b].
-  function restablecerTono(est, a, b) {
+  // Zona [a, b] (en cuadros, puede venir fraccionaria) -> [j0, j1] enteros dentro de la linea de tiempo.
+  function zona(est, a, b) {
     const n = est.mapa.length;
-    for (let j = limitar(Math.floor(a), 0, n - 1); j <= limitar(Math.ceil(b), 0, n - 1); j++) est.semis[j] = 0;
+    return [limitar(Math.floor(a), 0, n - 1), limitar(Math.ceil(b), 0, n - 1)];
+  }
+
+  // Vuelve al tono original (sin cambios de tono; el vibrato no se toca) en los cuadros [a, b].
+  function restablecerTono(est, a, b) {
+    const semis = canalMut(est, 'semis'), [j0, j1] = zona(est, a, b);
+    for (let j = j0; j <= j1; j++) semis[j] = 0;
+  }
+
+  // ---------- Llevar una zona a otra nota ----------
+  // Tono actual (en MIDI, sin vibrato) de los cuadros con voz de la zona.
+  function tonosActuales(f0, est, j0, j1) {
+    const semis = canalMut(est, 'semis'), lista = [];
+    for (let j = j0; j <= j1; j++) {
+      if (est.mapa[j] < 0) continue;
+      const f = f0En(f0, est.mapa[j]);
+      if (f > 0) lista.push({ j, m: 69 + 12 * Math.log2(f / 440) + semis[j] });
+    }
+    return lista;
+  }
+
+  // Salta a la nota: sube o baja toda la zona de golpe para que su tono central (la mediana)
+  // caiga exacto en `notaMidi`. Conserva el contorno de la zona (vibrato, inflexiones).
+  function moverANota(est, f0, a, b, notaMidi) {
+    const [j0, j1] = zona(est, a, b), semis = canalMut(est, 'semis');
+    const voz = tonosActuales(f0, est, j0, j1);
+    if (!voz.length) return { cuadros: 0, delta: 0 };
+    const delta = notaMidi - medianaDe(voz.map((v) => v.m));
+    for (let j = j0; j <= j1; j++) if (est.mapa[j] >= 0) semis[j] += delta;
+    return { cuadros: voz.length, delta };
+  }
+
+  // Desliza hasta la nota: el tono se va corriendo de a poco a lo largo de la zona (portamento)
+  // y llega a `notaMidi` al final. Al principio no cambia nada. `suave` = arranca y termina
+  // despacio (curva S); si no, avanza parejo.
+  function deslizarANota(est, f0, a, b, notaMidi, suave) {
+    const [j0, j1] = zona(est, a, b), semis = canalMut(est, 'semis');
+    const voz = tonosActuales(f0, est, j0, j1);
+    if (!voz.length) return { cuadros: 0, delta: 0 };
+    const k = Math.max(5, Math.ceil(voz.length * 0.2));          // el tono "de llegada": el ultimo 20 %
+    const delta = notaMidi - medianaDe(voz.slice(-k).map((v) => v.m));
+    const ancho = Math.max(1, j1 - j0);
+    for (let j = j0; j <= j1; j++) {
+      if (est.mapa[j] < 0) continue;
+      const u = (j - j0) / ancho;
+      semis[j] += delta * (suave === false ? u : u * u * (3 - 2 * u));
+    }
+    return { cuadros: voz.length, delta };
+  }
+
+  // Sube o baja la zona `st` semitonos (puede ser fraccionario).
+  function transponer(est, f0, a, b, st) {
+    const [j0, j1] = zona(est, a, b), semis = canalMut(est, 'semis');
+    const voz = tonosActuales(f0, est, j0, j1);
+    if (!voz.length) return { cuadros: 0, delta: 0 };
+    for (let j = j0; j <= j1; j++) if (est.mapa[j] >= 0) semis[j] += st;
+    return { cuadros: voz.length, delta: st };
+  }
+
+  // ---------- Vibrato ----------
+  // Pone vibrato en la zona (reemplaza el que hubiera ahi).
+  //   opt.cents   : cantidad = desviacion maxima hacia cada lado, en cents (50 = +-medio semitono)
+  //   opt.hz      : velocidad (ciclos por segundo; el canto suele estar entre 4.5 y 7)
+  //   opt.entrada : segundos que tarda en llegar a la cantidad completa (0 = entra de golpe)
+  //   opt.salida  : segundos que tarda en apagarse al final de la zona (0 = corta de golpe)
+  //   opt.fp      : milisegundos por cuadro
+  function aplicarVibrato(est, a, b, opt) {
+    const [j0, j1] = zona(est, a, b), vib = canalMut(est, 'vib');
+    const fp = opt.fp || 5, prof = Math.max(0, opt.cents || 0) / 100, hz = Math.max(0.1, opt.hz || 5.5);
+    const ent = Math.max(0, opt.entrada || 0), sal = Math.max(0, opt.salida === undefined ? 0.06 : opt.salida);
+    const suave = (x) => { x = limitar(x, 0, 1); return x * x * (3 - 2 * x); };
+    let cuadros = 0;
+    for (let j = j0; j <= j1; j++) {
+      if (est.mapa[j] < 0) { vib[j] = 0; continue; }
+      const t = (j - j0) * fp / 1000, tr = (j1 - j) * fp / 1000;
+      const env = (ent > 0 ? suave(t / ent) : 1) * (sal > 0 ? suave(tr / sal) : 1);
+      vib[j] = prof * env * Math.sin(2 * Math.PI * hz * t);
+      cuadros++;
+    }
+    return { cuadros };
+  }
+
+  function quitarVibrato(est, a, b) {
+    const vib = canalMut(est, 'vib'), [j0, j1] = zona(est, a, b);
+    for (let j = j0; j <= j1; j++) vib[j] = 0;
+  }
+
+  // ---------- Volumen ----------
+  // Fundido de entrada o de salida a lo largo de la zona (se multiplica con el volumen que ya hubiera).
+  function fade(est, a, b, tipo) {
+    const [j0, j1] = zona(est, a, b), gain = canalMut(est, 'gain'), ancho = Math.max(1, j1 - j0);
+    for (let j = j0; j <= j1; j++) {
+      const u = (j - j0) / ancho;
+      gain[j] *= tipo === 'in' ? u : 1 - u;
+    }
+  }
+
+  function volumen(est, a, b, db) {
+    const [j0, j1] = zona(est, a, b), gain = canalMut(est, 'gain'), g = Math.pow(10, db / 20);
+    for (let j = j0; j <= j1; j++) gain[j] *= g;
+  }
+
+  function restablecerVolumen(est, a, b) {
+    const [j0, j1] = zona(est, a, b), gain = canalMut(est, 'gain');
+    for (let j = j0; j <= j1; j++) gain[j] = 1;
+  }
+
+  // Aplica el volumen (un valor por cuadro, interpolado entre cuadros) al audio sintetizado `y`.
+  function aplicarGanancia(y, fs, fp, gain) {
+    let neutro = true;
+    for (let j = 0; j < gain.length; j++) if (gain[j] !== 1) { neutro = false; break; }
+    if (neutro) return y;
+    const paso = fs * fp / 1000, n = gain.length;
+    for (let i = 0; i < y.length; i++) {
+      const pos = i / paso, i0 = Math.min(n - 1, Math.floor(pos)), i1 = Math.min(n - 1, i0 + 1), f = pos - i0;
+      y[i] *= gain[i0] * (1 - f) + gain[i1] * f;
+    }
+    return y;
   }
 
   // ---------- Afinar a la nota ----------
@@ -327,9 +497,10 @@
       for (let j = A.j1 - 1; j <= B.j0 + 1; j++) fin[j] = fin[p] + (fin[q] - fin[p]) * (j - p) / (q - p);
     }
     let cuadros = 0;
+    const semis = canalMut(est, 'semis');
     for (let j = 0; j < n; j++) {
       if (isNaN(fin[j]) || isNaN(midi[j])) continue;
-      est.semis[j] = fin[j] - midi[j];
+      semis[j] = fin[j] - midi[j];
       cuadros++;
     }
     return { notas: notas.length, cuadros };
@@ -360,25 +531,26 @@
 
   // Proyecto: el audio original (16 bits) + las ediciones. Al abrirlo se vuelve a analizar el
   // audio (con los mismos parametros da el mismo resultado) y se restauran las ediciones.
-  // Formato: 'EVP1' + largo de cabecera (4 bytes) + cabecera JSON + audio int16 + mapa/semis/form float64.
+  // Formato: 'EVP1' + largo de cabecera (4 bytes) + cabecera JSON + audio int16 + el mapa y luego cada
+  // canal (en el orden que dice la cabecera) como float64. La version 1 solo tenia semis y form;
+  // se sigue pudiendo abrir.
   const relleno8 = (x) => (8 - (x % 8)) % 8;
 
   function guardarProyecto(p) {
     const n = p.est.mapa.length, nAudio = p.audio.length;
     const cab = new TextEncoder().encode(JSON.stringify({
-      v: 1, fs: p.fs, fp: p.fp, f0min: p.f0min, f0max: p.f0max, harvest: !!p.harvest,
-      cuadrosOrig: p.cuadrosOrig, nAudio, n, cortes: p.est.cortes || [],
+      v: 2, fs: p.fs, fp: p.fp, f0min: p.f0min, f0max: p.f0max, harvest: !!p.harvest,
+      cuadrosOrig: p.cuadrosOrig, nAudio, n, cortes: p.est.cortes || [], canales: NOMBRES_CANALES,
     }));
     const off0 = 8 + cab.length + relleno8(8 + cab.length);
     const bytesAudio = nAudio * 2, offF = off0 + bytesAudio + relleno8(bytesAudio);
-    const buf = new ArrayBuffer(offF + n * 8 * 3), u8 = new Uint8Array(buf);
+    const buf = new ArrayBuffer(offF + n * 8 * (1 + NOMBRES_CANALES.length)), u8 = new Uint8Array(buf);
     u8.set([0x45, 0x56, 0x50, 0x31]);
     new DataView(buf).setUint32(4, cab.length, true);
     u8.set(cab, 8);
     new Int16Array(buf, off0, nAudio).set(p.audio);
     new Float64Array(buf, offF, n).set(p.est.mapa);
-    new Float64Array(buf, offF + n * 8, n).set(p.est.semis);
-    new Float64Array(buf, offF + n * 16, n).set(p.est.form);
+    NOMBRES_CANALES.forEach((k, i) => new Float64Array(buf, offF + n * 8 * (i + 1), n).set(canal(p.est, k)));
     return buf;
   }
 
@@ -391,21 +563,28 @@
     if (8 + hl > buf.byteLength) throw malo();
     let cab;
     try { cab = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl))); } catch (e) { throw malo(); }
-    if (!cab || cab.v !== 1 || !(cab.n > 1) || !(cab.nAudio > 0) || !(cab.fs > 0)) throw malo();
+    if (!cab || (cab.v !== 1 && cab.v !== 2) || !(cab.n > 1) || !(cab.nAudio > 0) || !(cab.fs > 0)) throw malo();
+    const guardados = cab.v === 1 ? ['semis', 'form'] : cab.canales;
+    if (!Array.isArray(guardados)) throw malo();
     const off0 = 8 + hl + relleno8(8 + hl);
     const bytesAudio = cab.nAudio * 2, offF = off0 + bytesAudio + relleno8(bytesAudio);
-    if (offF + cab.n * 24 > buf.byteLength) throw malo();
+    if (offF + cab.n * 8 * (1 + guardados.length) > buf.byteLength) throw malo();
     const f64 = (o) => new Float64Array(buf.slice(o, o + cab.n * 8));
+    const est = { mapa: f64(offF), cortes: cab.cortes || [] };
+    guardados.forEach((k, i) => { if (k in CANALES) est[k] = f64(offF + cab.n * 8 * (i + 1)); });
+    asegurarCanales(est);   // los que el proyecto no tenia (por ser de una version anterior) quedan neutros
     return {
       fs: cab.fs, fp: cab.fp, f0min: cab.f0min, f0max: cab.f0max, harvest: !!cab.harvest,
       cuadrosOrig: cab.cuadrosOrig,
       audio: new Int16Array(buf.slice(off0, off0 + bytesAudio)),
-      est: { mapa: f64(offF), semis: f64(offF + cab.n * 8), form: f64(offF + cab.n * 16), cortes: cab.cortes || [] },
+      est,
     };
   }
 
-  const API = { SILENCIO, muestrear, estadoInicial, copiar, estirar, limites, segmentoEn, dividir, esSilencio,
-                mover, borrar, f0En, curvaPitch, fijarTono, restablecerTono, detectarNotas, afinar,
+  const API = { SILENCIO, CANALES, muestrear, estadoInicial, copiar, asegurarCanales, estirar, limites,
+                segmentoEn, dividir, esSilencio, mover, borrar, f0En, curvaPitch, semitonosTotales, fijarTono,
+                restablecerTono, moverANota, deslizarANota, transponer, aplicarVibrato, quitarVibrato, fade,
+                volumen, restablecerVolumen, aplicarGanancia, detectarNotas, afinar,
                 hzAMidi, midiAHz, nombreNota, esTeclaNegra, aWav, guardarProyecto, leerProyecto };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.Editor = API;

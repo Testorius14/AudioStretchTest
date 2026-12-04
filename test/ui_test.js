@@ -32,6 +32,7 @@ const srv = http.createServer((req, res) => {
   await new Promise((r) => srv.listen(8765, r));
   const nav = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const pag = await nav.newPage({ viewport: { width: 1100, height: 650 }, acceptDownloads: true });
+  require('./util_tabs')(pag);
   const errores = [];
   pag.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
   pag.on('response', (r) => { if (r.status() === 404 && !r.url().endsWith('favicon.ico')) errores.push('404: ' + r.url()); });

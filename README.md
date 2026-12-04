@@ -6,6 +6,13 @@ WebAssembly. Se puede instalar como app y funciona sin conexión.
 
 ## Qué hace
 
+**Cómo está organizada la pantalla.** Arriba, una sola barra con lo que se usa siempre (Seleccionar,
+Tono, Cortar, Mover, Deshacer, Reproducir, zoom). A la derecha hay cuatro pestañas que abren el
+resto: **Archivo** (abrir, guardar, calidad), **Estirar** (estirar y borrar), **Afinar** y **Efectos**.
+En un teléfono apaisado todas arrancan cerradas para dejar la onda lo más grande posible; al abrir
+una, el panel flota sobre la onda y se cierra al tocar la misma pestaña o al tocar la onda. En
+pantallas altas el panel empuja la onda en vez de taparla. Si la barra no entra, se desliza con el dedo.
+
 - **Seleccionar**: arrastrá para elegir un tramo (los bordes naranjas se pueden ajustar).
 - **Estirar**: alarga o acorta solo ese tramo (factor 2 = dura el doble). Con "Conservar resto"
   marcado queda el audio de antes y después; si no, queda solo el tramo estirado.
@@ -24,6 +31,17 @@ WebAssembly. Se puede instalar como app y funciona sin conexión.
   El porcentaje indica cuánto se acerca a la nota exacta (100 % = del todo).
 - **Tono**: dibujá con el dedo o el mouse sobre las notas para cambiar el tono donde hay voz.
   **Tono original** vuelve atrás en la selección (o en todo). La curva gris es siempre el original.
+- **Efectos sobre una zona** (tercera barra). La zona es la selección, o el segmento elegido con
+  Mover. Si no hay ninguna, avisa.
+  - *Llevar a otra nota*: **Deslizar hasta la nota** (empieza en el tono original y llega de a poco
+    a la nota elegida), **Saltar a la nota** (toda la zona pasa a esa nota y conserva su vibrato) o
+    **Subir/bajar semitonos** (acepta decimales; se acumula).
+  - *Vibrato*: cantidad en cents, velocidad en Hz, **entrada** y **salida** en segundos. Entrada 0 =
+    el vibrato empieza de golpe; entrada 1 = va creciendo durante 1 s. **Quitar vibrato** lo borra.
+  - *Fade in / Fade out* sobre la zona, y *Volumen* en dB (-6 dB = la mitad). **Volumen original**
+    lo restablece.
+  - El vibrato y el volumen siguen al audio si después estirás, cortás, movés o borrás. Conviene
+    poner el vibrato **después** de estirar: estirar un tramo con vibrato lo hace más lento.
 - Deshacer (hasta 40 pasos), zoom (+ / −, o Ctrl + rueda), desplazamiento, reproducir y guardar WAV.
 - **Guardar proyecto / Abrir proyecto**: guarda el audio y todas las ediciones en un archivo
   `.estirador` para seguir después. Al abrirlo se vuelve a analizar el audio, así que tarda lo mismo
@@ -68,10 +86,10 @@ carpeta `web` con `python -m http.server 8000` (hay que abrirla por http, no con
 ## Pruebas
 
 - `test/test_nativo.cpp`: el motor de C++ con una voz sintética (estirar, tono, formantes, silencios
-  y saltos). Se corre en GitHub antes de compilar.
+  y saltos, vibrato). Se corre en GitHub antes de compilar.
 - `node test/test_editor.js`: la lógica de edición, incluida la detección y afinado de notas. Se
   corre en GitHub antes de compilar.
-- `node test/ui_test.js` y `node test/ui_test2.js`: la página en Chrome sin pantalla, con un motor
+- `node test/ui_test.js`, `ui_test2.js`, `ui_test3.js` (efectos) y `ui_test4.js` (pantalla apaisada y pestañas; `util_tabs.js` es un ayudante común): la página en Chrome sin pantalla, con un motor
   falso (`test/mock_world.js`) que reemplaza a WORLD. Necesitan Playwright; no corren en GitHub.
 
 **No verificado** (no se pudo en el entorno donde se escribió):
@@ -79,10 +97,16 @@ carpeta `web` con `python -m http.server 8000` (hay que abrirla por http, no con
 - La detección de notas con canto real: se probó con voces sintéticas con vibrato de hasta ±0,6
   semitonos. Vibratos más anchos (±1 semitono o más) o glissandos largos pueden partir una nota
   en varias.
+- Cómo suenan los efectos con canto real (se probaron con el motor falso y, el vibrato, con WORLD en C++ nativo y una voz sintética).
 - Que no haya clics en los bordes de los segmentos movidos o cortados (no se agregó fundido).
 - El rendimiento y la memoria en un teléfono.
 
 ## Límites conocidos
+
+- Análisis del tono: ahora el valor por defecto es **preciso** (Harvest). El **rápido** (DIO) es unas
+  15 veces más veloz pero con algunas voces (por ejemplo voces con muchas armónicas fuertes, o
+  cortadas en ráfagas) se equivoca: no encuentra tono o lo detecta en una octava distinta, y al
+  editar suena sin tono o desafinado. El método se elige **antes de abrir el audio**.
 
 - Memoria: WORLD guarda varios números por cada 5 ms de audio. Audios largos o calidad alta
   pueden agotar la memoria de un teléfono. Empezá con audios cortos y calidad 22 kHz.

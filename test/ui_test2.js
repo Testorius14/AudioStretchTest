@@ -35,6 +35,7 @@ const srv = http.createServer((req, res) => {
   const nav = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const ctxt = await nav.newContext({ viewport: { width: 1100, height: 650 }, acceptDownloads: true });
   const pag = await ctxt.newPage();
+  require('./util_tabs')(pag);
   const errores = [];
   pag.on('pageerror', (e) => errores.push('pageerror: ' + e.message));
   pag.on('response', (r) => { if (r.status() === 404) errores.push('404: ' + r.url()); });

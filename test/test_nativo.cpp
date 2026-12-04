@@ -27,13 +27,13 @@ static int fallos = 0;
     printf("\n");                       \
   } while (0)
 
-static std::vector<double> voz(int fs, double seg, double f0) {
+static std::vector<double> voz(int fs, double seg, double f0, double vib_hz = 3.0) {
   int n = (int)(fs * seg);
   std::vector<double> x(n);
   double fase = 0;
   for (int i = 0; i < n; ++i) {
     double t = (double)i / fs;
-    double f = f0 + 3.0 * std::sin(2 * M_PI * 5.0 * t);  // vibrato suave
+    double f = f0 + vib_hz * std::sin(2 * M_PI * 5.0 * t);  // vibrato suave (vib_hz = amplitud en Hz)
     fase += 2 * M_PI * f / fs;
     double s = 0;
     for (int h = 1; h <= 20 && h * f < fs / 2 - 500; ++h) s += std::sin(h * fase) / h;
@@ -163,6 +163,35 @@ int main() {
     CHECK(rs == 0 && finito(yj, &pico_y, &rms_y), "render con salto ok");
     CHECK(std::fabs(Lj / (double)fs - 2.0) < 0.05, "duracion %.2f s (esperado ~2.0)", Lj / (double)fs);
     CHECK(pico_y < 2.0 && rms_y > 0.3 * rms_in, "nivel razonable tras el salto (rms %.3f)", rms_y);
+  }
+
+  printf("Vibrato: semitonos que cambian cuadro a cuadro (+-1 semitono a 5.5 Hz)\n");
+  {
+    auto fija = voz(fs, 3.0, 150.0, 0.0);  // voz sin vibrato propio
+    w_analizar(fija.data(), (int)fija.size(), fs, 5.0, 71.0, 800.0, 0);
+    const int T = w_cuadros();
+    std::vector<double> mv(T), st(T);
+    for (int j = 0; j < T; ++j) {
+      mv[j] = j;
+      st[j] = 1.0 * std::sin(2 * M_PI * 5.5 * j * 0.005);
+    }
+    int Lv = w_largo_salida(T);
+    std::vector<double> yv(Lv, 0.0);
+    int rv = w_render(mv.data(), T, st.data(), nullptr, yv.data(), Lv);
+    CHECK(rv == 0 && finito(yv, &pico_y, &rms_y), "render con vibrato ok");
+    w_analizar(yv.data(), Lv, fs, 5.0, 71.0, 1200.0, 0);
+    const double* f0v = w_f0_ptr();
+    double mn = 1e9, mx = 0;
+    int N2 = w_cuadros();
+    for (int j = 0; j < N2; ++j) {
+      double t = j * 0.005;
+      if (t < 0.5 || t > 2.5 || f0v[j] <= 0) continue;
+      mn = std::min(mn, f0v[j]);
+      mx = std::max(mx, f0v[j]);
+    }
+    double esperado_mn = 150.0 * std::pow(2.0, -1.0 / 12), esperado_mx = 150.0 * std::pow(2.0, 1.0 / 12);
+    CHECK(std::fabs(mn - esperado_mn) < 4.0, "el tono baja hasta %.1f Hz (esperado %.1f)", mn, esperado_mn);
+    CHECK(std::fabs(mx - esperado_mx) < 4.0, "el tono sube hasta %.1f Hz (esperado %.1f)", mx, esperado_mx);
   }
 
   printf(fallos ? "\n%d FALLOS\n" : "\nTodo bien\n", fallos);

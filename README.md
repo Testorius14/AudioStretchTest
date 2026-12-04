@@ -103,6 +103,12 @@ carpeta `web` con `python -m http.server 8000` (hay que abrirla por http, no con
 
 ## Límites conocidos
 
+- Aspereza / "susurro": WORLD decide cuadro a cuadro cuánto de la voz es ruido (aperiodicidad). Con
+  su umbral por defecto (0,85) daba por ruido la mitad de los cuadros de voces brillantes o con algo
+  de ruido de fondo, y al resintetizar sonaban como un susurro aunque el tono estuviera bien
+  detectado. Ahora el umbral es 0 (se estima en todo cuadro con tono) en `src/world_wasm.cpp`; hay
+  una prueba en `test/test_nativo.cpp` que lo cubre.
+
 - Análisis del tono: ahora el valor por defecto es **preciso** (Harvest). El **rápido** (DIO) es unas
   15 veces más veloz pero con algunas voces (por ejemplo voces con muchas armónicas fuertes, o
   cortadas en ráfagas) se equivoca: no encuentra tono o lo detecta en una octava distinta, y al

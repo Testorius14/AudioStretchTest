@@ -100,6 +100,11 @@ API int w_analizar(const double* x, int n, int fs, double frame_period, double f
 
   D4COption d4c;
   InitializeD4COption(&d4c);
+  // Con el umbral por defecto de WORLD (0.85), D4C da por "pura aspereza" todo cuadro cuya medida de
+  // sonoridad no lo supere, y la sintesis lo convierte en ruido: en voces brillantes o con algo de
+  // ruido de fondo la mitad de los cuadros con tono sonaban como un susurro. Con 0 se estima la
+  // aperiodicidad de cada cuadro que tiene tono (los cuadros sin tono ya salen como ruido igual).
+  d4c.threshold = 0.0;
   D4C(x, n, fs, nuevo.t.data(), nuevo.f0.data(), nuevo.frames, nuevo.fft_size, &d4c,
       ap_filas.data());
 

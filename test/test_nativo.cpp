@@ -194,6 +194,51 @@ int main() {
     CHECK(std::fabs(mx - esperado_mx) < 4.0, "el tono sube hasta %.1f Hz (esperado %.1f)", mx, esperado_mx);
   }
 
+  printf("Voz con ruido de fondo: no debe volverse un susurro\n");
+  {
+    // Voz de 150 Hz con ruido a -3 dB (SNR). Con el umbral por defecto de D4C (0.85) todos los
+    // cuadros se marcaban como ruido y la voz resintetizada perdia unos 17 dB de claridad armonica.
+    auto limpia = voz(fs, 2.0, 150.0, 0.0);
+    unsigned st = 12345;
+    double rl = 0;
+    for (double v : limpia) rl += v * v;
+    rl = std::sqrt(rl / limpia.size());
+    std::vector<double> ruidosa(limpia.size());
+    for (size_t i = 0; i < ruidosa.size(); ++i) {
+      double u = 0;
+      for (int k = 0; k < 12; ++k) { st = st * 1664525u + 1013904223u; u += (st >> 8) / 16777216.0; }
+      ruidosa[i] = limpia[i] + (u - 6.0) * rl * 1.41;  // ~ -3 dB de SNR
+    }
+    w_analizar(ruidosa.data(), (int)ruidosa.size(), fs, 5.0, 71.0, 800.0, 1);
+    int T = w_cuadros();
+    std::vector<double> mr(T);
+    for (int j = 0; j < T; ++j) mr[j] = j;
+    int Lr = w_largo_salida(T);
+    std::vector<double> yr(Lr, 0.0);
+    int rr = w_render(mr.data(), T, nullptr, nullptr, yr.data(), Lr);
+    auto claridad = [&](const std::vector<double>& s) {
+      // dB entre los picos de las armonicas (k*150 Hz) y lo que hay entre ellas, con una DFT directa
+      const int a = fs / 2, N = fs;  // 1 s a partir de la mitad
+      auto pot = [&](double f) {
+        double re = 0, im = 0;
+        for (int i = 0; i < N; ++i) {
+          double w = 0.5 - 0.5 * std::cos(2 * M_PI * i / N), ph = 2 * M_PI * f * i / fs;
+          re += s[a + i] * w * std::cos(ph);
+          im -= s[a + i] * w * std::sin(ph);
+        }
+        return re * re + im * im;
+      };
+      double h = 0, e = 0;
+      int nh = 0;
+      for (int k = 1; k <= 10; ++k, ++nh) { h += pot(150.0 * k); e += pot(150.0 * (k + 0.5)); }
+      return 10 * std::log10(h / e);
+    };
+    double c_in = claridad(ruidosa), c_out = claridad(yr);
+    CHECK(rr == 0 && finito(yr, &pico_y, &rms_y), "render ok");
+    CHECK(c_out > c_in - 6.0, "la voz sigue con sus armonicas (claridad %.1f dB, el original %.1f dB)", c_out, c_in);
+    CHECK(std::fabs(rms_y - rl * 1.8) < rl * 1.8, "nivel razonable (rms %.3f)", rms_y);
+  }
+
   printf(fallos ? "\n%d FALLOS\n" : "\nTodo bien\n", fallos);
   return fallos ? 1 : 0;
 }

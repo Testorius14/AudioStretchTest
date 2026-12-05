@@ -103,6 +103,14 @@ carpeta `web` con `python -m http.server 8000` (hay que abrirla por http, no con
 
 ## Límites conocidos
 
+- Detección de tono frágil: Harvest y DIO reducen internamente la señal a ~8 kHz, y el contenido por
+  encima de ~3,7 kHz se pliega sobre la banda del tono. En audios con bordes duros y mucho brillo,
+  una nota clarísima podía darse por "sin voz" (y sonar como ruido) por diferencias de -40 dB en
+  8-11 kHz, que dependían incluso del remuestreo. Ahora el tono se busca sobre una copia filtrada
+  por debajo de 4 kHz (o 3 veces el tono máximo, si es mayor) en `src/world_wasm.cpp`; el espectro
+  y la aperiodicidad siguen usando el audio original. `test/test_nativo.cpp` tiene una prueba con
+  un recorte real (`test/emi_rafaga.h`) que fallaba sin el filtro.
+
 - Aspereza / "susurro": WORLD decide cuadro a cuadro cuánto de la voz es ruido (aperiodicidad). Con
   su umbral por defecto (0,85) daba por ruido la mitad de los cuadros de voces brillantes o con algo
   de ruido de fondo, y al resintetizar sonaban como un susurro aunque el tono estuviera bien

@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <vector>
 
+#include "emi_rafaga.h"
+
 extern "C" {
 int w_analizar(const double*, int, int, double, double, double, int);
 int w_cuadros();
@@ -192,6 +194,24 @@ int main() {
     double esperado_mn = 150.0 * std::pow(2.0, -1.0 / 12), esperado_mx = 150.0 * std::pow(2.0, 1.0 / 12);
     CHECK(std::fabs(mn - esperado_mn) < 4.0, "el tono baja hasta %.1f Hz (esperado %.1f)", mn, esperado_mn);
     CHECK(std::fabs(mx - esperado_mx) < 4.0, "el tono sube hasta %.1f Hz (esperado %.1f)", mx, esperado_mx);
+  }
+
+  printf("Nota aguda real entre silencios (deteccion de tono frágil)\n");
+  {
+    // Recorte de un audio real. Sin filtrar la senal antes de buscar el tono, Harvest daba 0 de 50
+    // cuadros con voz en esta nota de ~580 Hz, y la ráfaga se sintetizaba como ruido.
+    std::vector<double> r(EMI_RAFAGA_N);
+    for (int i = 0; i < EMI_RAFAGA_N; ++i) r[i] = EMI_RAFAGA[i] / 32768.0;
+    int Nr = w_analizar(r.data(), EMI_RAFAGA_N, EMI_RAFAGA_FS, 5.0, 71.0, 800.0, 1);
+    const double* f0r = w_f0_ptr();
+    std::vector<double> v;
+    for (int i = 0; i < Nr; ++i)
+      if (f0r[i] > 0) v.push_back(f0r[i]);
+    std::sort(v.begin(), v.end());
+    CHECK((int)v.size() >= (int)(0.7 * Nr), "cuadros con tono: %d de %d (se pedian al menos %d)", (int)v.size(), Nr,
+          (int)(0.7 * Nr));
+    double med = v.empty() ? 0 : v[v.size() / 2];
+    CHECK(std::fabs(1200 * std::log2(std::max(med, 1.0) / 580.0)) < 30, "el tono es ~580 Hz (medido %.1f)", med);
   }
 
   printf("Voz con ruido de fondo: no debe volverse un susurro\n");

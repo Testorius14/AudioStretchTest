@@ -42,6 +42,32 @@ struct Estado {
 
 Estado E;
 
+// Pasa-bajos Butterworth de 4.o orden aplicado hacia adelante y hacia atras (fase cero).
+// Se usa SOLO para buscar el tono: Harvest y DIO reducen internamente la senal a ~8 kHz y lo que
+// hay por encima de ~3.7 kHz se "pliega" sobre la banda donde buscan el tono. En audios con bordes
+// duros o mucho brillo eso bastaba para que una ráfaga con tono clarisimo se diera por sin voz
+// (la deteccion cambiaba de todo a nada con diferencias de -40 dB en 8-11 kHz).
+void pasa_bajos_cero_fase(const double* x, int n, int fs, double fc, std::vector<double>* y) {
+  y->assign(x, x + n);
+  const double Q[2] = {0.54119610, 1.30656296};  // secciones de un Butterworth de 4.o orden
+  const double w0 = 2.0 * M_PI * fc / fs, c = std::cos(w0), sn = std::sin(w0);
+  for (int k = 0; k < 2; ++k) {
+    const double alfa = sn / (2.0 * Q[k]), a0 = 1.0 + alfa;
+    const double b0 = (1.0 - c) / 2.0 / a0, b1 = (1.0 - c) / a0, b2 = b0;
+    const double a1 = -2.0 * c / a0, a2 = (1.0 - alfa) / a0;
+    for (int pasada = 0; pasada < 2; ++pasada) {
+      double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (int i = 0; i < n; ++i) {
+        const int j = pasada == 0 ? i : n - 1 - i;
+        const double xi = (*y)[j];
+        const double yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = xi; y2 = y1; y1 = yi;
+        (*y)[j] = yi;
+      }
+    }
+  }
+}
+
 std::vector<double*> filas(std::vector<double>& v, int n, int bins) {
   std::vector<double*> r(n);
   for (int i = 0; i < n; ++i) r[i] = v.data() + (size_t)i * bins;
@@ -58,6 +84,15 @@ API int w_analizar(const double* x, int n, int fs, double frame_period, double f
   nuevo.fs = fs;
   nuevo.frame_period = frame_period;
 
+  // Senal para buscar el tono: filtrada por debajo de ~4 kHz (o 3 veces el tono maximo, si es mayor).
+  std::vector<double> filtrada;
+  const double* xt = x;
+  const double fc = std::max(4000.0, 3.0 * f0_max);
+  if (fc < 0.45 * fs) {
+    pasa_bajos_cero_fase(x, n, fs, fc, &filtrada);
+    xt = filtrada.data();
+  }
+
   if (usar_harvest) {
     HarvestOption opt;
     InitializeHarvestOption(&opt);
@@ -67,7 +102,7 @@ API int w_analizar(const double* x, int n, int fs, double frame_period, double f
     nuevo.frames = GetSamplesForHarvest(fs, n, frame_period);
     nuevo.t.assign(nuevo.frames, 0.0);
     nuevo.f0.assign(nuevo.frames, 0.0);
-    Harvest(x, n, fs, &opt, nuevo.t.data(), nuevo.f0.data());
+    Harvest(xt, n, fs, &opt, nuevo.t.data(), nuevo.f0.data());
   } else {
     DioOption opt;
     InitializeDioOption(&opt);
@@ -79,8 +114,8 @@ API int w_analizar(const double* x, int n, int fs, double frame_period, double f
     nuevo.t.assign(nuevo.frames, 0.0);
     std::vector<double> f0_crudo(nuevo.frames, 0.0);
     nuevo.f0.assign(nuevo.frames, 0.0);
-    Dio(x, n, fs, &opt, nuevo.t.data(), f0_crudo.data());
-    StoneMask(x, n, fs, nuevo.t.data(), f0_crudo.data(), nuevo.frames, nuevo.f0.data());
+    Dio(xt, n, fs, &opt, nuevo.t.data(), f0_crudo.data());
+    StoneMask(xt, n, fs, nuevo.t.data(), f0_crudo.data(), nuevo.frames, nuevo.f0.data());
   }
 
   CheapTrickOption ct;

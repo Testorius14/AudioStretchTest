@@ -103,6 +103,14 @@ carpeta `web` con `python -m http.server 8000` (hay que abrirla por http, no con
 
 ## Límites conocidos
 
+- Zumbido en voces susurradas o muy soplantes: D4C (el módulo de WORLD que estima cuánto de la voz
+  es ruido) solo mide el ruido a partir de ~3 kHz y supone que por debajo de ~1,5 kHz todo es
+  periódico. En un susurro con algo de voz eso sonaba como un zumbido tonal. Ahora se mide también
+  la periodicidad real de los graves y, cuando es baja, se sube el ruido de esa zona
+  (`corregir_aperiodicidad_graves` en `src/world_wasm.cpp`). Es una mejora moderada, no una solución
+  total, y con voz limpia no cambia nada. Sigue sin reproducirse: ruidos de muy baja frecuencia
+  (< ~70 Hz, como golpes de aire) y clics muy breves, que WORLD suaviza o pierde.
+
 - Detección de tono frágil: Harvest y DIO reducen internamente la señal a ~8 kHz, y el contenido por
   encima de ~3,7 kHz se pliega sobre la banda del tono. En audios con bordes duros y mucho brillo,
   una nota clarísima podía darse por "sin voz" (y sonar como ruido) por diferencias de -40 dB en

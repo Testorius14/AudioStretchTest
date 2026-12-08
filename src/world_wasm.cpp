@@ -68,6 +68,54 @@ void pasa_bajos_cero_fase(const double* x, int n, int fs, double fc, std::vector
   }
 }
 
+
+// D4C solo mide la aperiodicidad a partir de ~3 kHz: fija el nodo de 0 Hz en -60 dB e interpola
+// hacia ese valor, asi que por debajo de ~1.5 kHz todo cuadro con tono sale casi 100 % periodico
+// (-40 dB). En voces susurradas o muy soplantes eso se oia como un zumbido tonal donde el original
+// era un soplo. Aca se mide la periodicidad real de los graves (autocorrelacion normalizada, en el
+// periodo del tono, sobre la senal filtrada por debajo de `fc`) y, solo cuando es menor que `r0`,
+// se sube la aperiodicidad de los bins por debajo de `hz_max`. Con voz limpia (r >= r0) no cambia nada.
+void corregir_aperiodicidad_graves(const double* x, int n, int fs, const double* t, const double* f0,
+                                   int frames, double** ap, int bins, double r0, double fc,
+                                   double hz_max) {
+  std::vector<double> xl;
+  pasa_bajos_cero_fase(x, n, fs, fc, &xl);
+  std::vector<double> a(frames, 0.0);
+  for (int i = 0; i < frames; ++i) {
+    if (f0[i] <= 0) continue;
+    const double T = fs / f0[i];
+    const int w = std::max((int)(0.03 * fs), (int)(4 * T));
+    const int s0 = (int)(t[i] * fs) - w / 2;
+    double mejor = 0;
+    for (int L = (int)(T * 0.97); L <= (int)(T * 1.03) + 1; ++L) {
+      if (s0 < 0 || s0 + w + L >= n) continue;
+      double ma = 0, mb = 0;
+      for (int k = 0; k < w; ++k) { ma += xl[s0 + k]; mb += xl[s0 + k + L]; }
+      ma /= w; mb /= w;
+      double ab = 0, aa = 0, bb = 0;
+      for (int k = 0; k < w; ++k) {
+        const double u = xl[s0 + k] - ma, v = xl[s0 + k + L] - mb;
+        ab += u * v; aa += u * u; bb += v * v;
+      }
+      if (aa > 1e-18 && bb > 1e-18) mejor = std::max(mejor, ab / std::sqrt(aa * bb));
+    }
+    a[i] = mejor < r0 ? std::sqrt(1.0 - mejor / r0) : 0.0;
+  }
+  std::vector<double> m(a);  // mediana de 5 cuadros para que no tiemble
+  for (int i = 2; i < frames - 2; ++i) {
+    double v[5] = {a[i - 2], a[i - 1], a[i], a[i + 1], a[i + 2]};
+    std::sort(v, v + 5);
+    m[i] = v[2];
+  }
+  for (int i = 0; i < frames; ++i) {
+    if (m[i] <= 0) continue;
+    for (int k = 0; k < bins; ++k) {
+      if (k * (fs / 2.0) / (bins - 1) > hz_max) break;
+      ap[i][k] = std::max(ap[i][k], m[i]);
+    }
+  }
+}
+
 std::vector<double*> filas(std::vector<double>& v, int n, int bins) {
   std::vector<double*> r(n);
   for (int i = 0; i < n; ++i) r[i] = v.data() + (size_t)i * bins;
@@ -142,6 +190,8 @@ API int w_analizar(const double* x, int n, int fs, double frame_period, double f
   d4c.threshold = 0.0;
   D4C(x, n, fs, nuevo.t.data(), nuevo.f0.data(), nuevo.frames, nuevo.fft_size, &d4c,
       ap_filas.data());
+  corregir_aperiodicidad_graves(x, n, fs, nuevo.t.data(), nuevo.f0.data(), nuevo.frames,
+                                ap_filas.data(), nuevo.bins, 0.8, 2000.0, 3000.0);
 
   E = std::move(nuevo);
   return E.frames;

@@ -259,6 +259,62 @@ int main() {
     CHECK(std::fabs(rms_y - rl * 1.8) < rl * 1.8, "nivel razonable (rms %.3f)", rms_y);
   }
 
+  printf("Voz muy soplada: no debe sonar mas tonal que el original\n");
+  {
+    // Voz de 150 Hz casi tapada por ruido (SNR -6 dB), como un susurro con algo de voz. D4C da por
+    // casi 100 % periodico todo lo que esta por debajo de ~1.5 kHz, y la resintesis sonaba como un
+    // zumbido tonal. Se compara la periodicidad (autocorrelacion en el periodo del tono) de la
+    // entrada y de la salida.
+    auto limpia = voz(fs, 2.0, 150.0, 0.0);
+    unsigned st = 777;
+    double rl = 0;
+    for (double v : limpia) rl += v * v;
+    rl = std::sqrt(rl / limpia.size());
+    std::vector<double> soplada(limpia.size());
+    for (size_t i = 0; i < soplada.size(); ++i) {
+      double u = 0;
+      for (int k = 0; k < 12; ++k) { st = st * 1664525u + 1013904223u; u += (st >> 8) / 16777216.0; }
+      soplada[i] = 0.5 * limpia[i] + (u - 6.0) * rl * 1.2;
+    }
+    w_analizar(soplada.data(), (int)soplada.size(), fs, 5.0, 71.0, 800.0, 1);
+    int T = w_cuadros();
+    std::vector<double> ms(T);
+    for (int j = 0; j < T; ++j) ms[j] = j;
+    int Ls = w_largo_salida(T);
+    std::vector<double> ysop(Ls, 0.0);
+    int rs = w_render(ms.data(), T, nullptr, nullptr, ysop.data(), Ls);
+    auto periodicidad = [&](const std::vector<double>& s) {
+      const int w = (int)(0.03 * fs), lo = fs / 400, hi = fs / 70, paso = (int)(0.01 * fs);
+      double suma = 0;
+      int cuenta = 0;
+      for (int i = fs / 4; i + w + hi < (int)s.size() - fs / 4; i += paso) {
+        double e0 = 0, m0 = 0;
+        for (int k = 0; k < w; ++k) m0 += s[i + k];
+        m0 /= w;
+        for (int k = 0; k < w; ++k) e0 += (s[i + k] - m0) * (s[i + k] - m0);
+        double mejor = 0;
+        for (int L = lo; L < hi; ++L) {
+          double m1 = 0;
+          for (int k = 0; k < w; ++k) m1 += s[i + L + k];
+          m1 /= w;
+          double ab = 0, bb = 0;
+          for (int k = 0; k < w; ++k) {
+            double a = s[i + k] - m0, b = s[i + L + k] - m1;
+            ab += a * b;
+            bb += b * b;
+          }
+          if (e0 > 0 && bb > 0) mejor = std::max(mejor, ab / std::sqrt(e0 * bb));
+        }
+        suma += mejor;
+        ++cuenta;
+      }
+      return suma / cuenta;
+    };
+    double p_in = periodicidad(soplada), p_out = periodicidad(ysop);
+    CHECK(rs == 0 && finito(ysop, &pico_y, &rms_y), "render ok");
+    CHECK(p_out < p_in + 0.12, "la salida no es mucho mas tonal que la entrada (periodicidad %.2f frente a %.2f)", p_out, p_in);
+  }
+
   printf(fallos ? "\n%d FALLOS\n" : "\nTodo bien\n", fallos);
   return fallos ? 1 : 0;
 }

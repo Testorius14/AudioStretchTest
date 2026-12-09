@@ -50,6 +50,16 @@ pantallas altas el panel empuja la onda en vez de taparla. Si la barra no entra,
   app"). En iPhone: Compartir → "Agregar a inicio". Después se abre desde el ícono y funciona sin
   internet.
 
+## Idiomas
+
+La página está en español, inglés, portugués, francés, alemán, italiano, japonés, chino, coreano y ruso.
+Al abrirla usa el idioma del navegador (si no está entre esos, inglés); se puede cambiar con el
+selector de abajo a la derecha y la elección queda recordada. Todos los textos están en `web/i18n.js`:
+un bloque por idioma (`IDIOMAS.xx`) con las mismas claves. Para agregar un idioma, copiá el bloque `es`,
+traducilo y poné el nombre en `nombre`; aparece solo en el selector. Si a un idioma le falta una clave,
+se usa la del español. Las traducciones las escribió Claude y conviene que las revise gente que hable
+cada idioma. `node test/ui_test5.js` comprueba detección, cambio, recuerdo y que no falte ninguna clave.
+
 ## Cómo está armado
 
 ```

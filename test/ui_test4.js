@@ -23,7 +23,7 @@ const srv = http.createServer((q, r) => {
   const nav = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const errores = [];
   const nueva = async (w, h) => {
-    const ctx = await nav.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+    const ctx = await nav.newContext({ locale: 'es-ES', viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
     const pag = await ctx.newPage();
     pag.on('pageerror', (e) => errores.push(e.message));
     await pag.goto('http://localhost:8774/');

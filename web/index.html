@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Estirador vocal</title>
 <meta name="theme-color" content="#2a2a2e">
 <meta name="description" content="Editor de voz en el navegador: estirar, cortar, mover y afinar notas, con WORLD.">
@@ -14,6 +14,7 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; }
+  html, body, button, select, input { touch-action: manipulation; }   /* sin zoom por doble toque */
   body { margin: 0; background: var(--bg); color: var(--texto); font: 14px system-ui, sans-serif;
          display: flex; flex-direction: column; }
   .barra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px;
@@ -34,6 +35,7 @@
          border-top: 1px solid var(--borde); }
   #desp { flex: 1; min-width: 80px; padding: 0; }
   #estado { flex: 3; font-size: 13px; }
+  #selIdioma { flex: none; max-width: 130px; padding: 4px 6px; }
 
   /* Barra principal: lo que se usa todo el tiempo, en una sola fila. Las pestañas de la derecha
      abren los demas controles (archivo, estirar, afinar, efectos) solo cuando hacen falta. */
@@ -56,6 +58,7 @@
     #paneles { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100vh - 100px);
                overflow-y: auto; box-shadow: 0 6px 14px #0009; }
     #pie { padding: 3px 6px; gap: 8px; flex-direction: row; align-items: center; }
+    #selIdioma { padding: 2px 4px; font-size: 12px; }
     #estado { flex: 3; font-size: 12px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
     #zona { min-height: 0; }
     #bPlay .lbl { display: none; }
@@ -73,110 +76,112 @@
 <body>
 <div id="cabecera">
 <div class="barra" id="principal">
-  <button id="tSel" class="on" title="Arrastrá sobre la onda para elegir un tramo">Seleccionar</button>
-  <button id="tTono" title="Dibujá el tono con el dedo sobre las notas">Tono</button>
-  <button id="tCortar" title="Tocá donde quieras partir el audio en segmentos">Cortar</button>
-  <button id="tMover" title="Tocá un segmento y arrastralo en el tiempo">Mover</button>
+  <button id="tSel" class="on" data-i18n="tSel" data-i18n-title="tSel_t">Seleccionar</button>
+  <button id="tTono" data-i18n="tTono" data-i18n-title="tTono_t">Tono</button>
+  <button id="tCortar" data-i18n="tCortar" data-i18n-title="tCortar_t">Cortar</button>
+  <button id="tMover" data-i18n="tMover" data-i18n-title="tMover_t">Mover</button>
   <span class="sep"></span>
-  <button id="bDeshacer" disabled>Deshacer</button>
+  <button id="bDeshacer" disabled data-i18n="deshacer">Deshacer</button>
   <button id="bPlay" disabled>▶<span class="lbl"> Reproducir</span></button>
-  <button id="bMenos" disabled title="Alejar">−</button>
-  <button id="bMas" disabled title="Acercar">+</button>
+  <button id="bMenos" disabled data-i18n-title="alejar">−</button>
+  <button id="bMas" disabled data-i18n-title="acercar">+</button>
   <span class="sep"></span>
-  <button class="tab" data-tab="archivo" title="Abrir, guardar, calidad">Archivo</button>
-  <button class="tab" data-tab="estirar" title="Estirar y borrar">Estirar</button>
-  <button class="tab" data-tab="afinar" title="Afinar a la nota">Afinar</button>
-  <button class="tab" data-tab="efectos" title="Llevar a otra nota, vibrato, volumen">Efectos</button>
+  <button class="tab" data-tab="archivo" data-i18n="tab_archivo" data-i18n-title="tab_archivo_t">Archivo</button>
+  <button class="tab" data-tab="estirar" data-i18n="tab_estirar" data-i18n-title="tab_estirar_t">Estirar</button>
+  <button class="tab" data-tab="afinar" data-i18n="tab_afinar" data-i18n-title="tab_afinar_t">Afinar</button>
+  <button class="tab" data-tab="efectos" data-i18n="tab_efectos" data-i18n-title="tab_efectos_t">Efectos</button>
 </div>
 <div id="paneles">
 <div class="panel" id="panelArchivo" data-tab="archivo" hidden>
   <div class="fila">
-    <button id="bAbrir" title="Abrir un audio (wav, mp3, etc.)">Abrir audio</button>
+    <button id="bAbrir" data-i18n="abrirAudio" data-i18n-title="abrirAudio_t">Abrir audio</button>
     <input type="file" id="archivo" accept="audio/*" hidden>
-    <button id="bAbrirProy" title="Seguir con un proyecto guardado antes">Abrir proyecto</button>
+    <button id="bAbrirProy" data-i18n="abrirProy" data-i18n-title="abrirProy_t">Abrir proyecto</button>
     <input type="file" id="archivoProy" hidden>
-    <button id="bGuardarProy" disabled title="Guarda el audio y todas tus ediciones en un archivo para seguir después">Guardar proyecto</button>
-    <button id="bGuardar" disabled>Guardar WAV</button>
-    <button id="bInstalar" hidden title="Instalar como app en este dispositivo">Instalar app</button>
+    <button id="bGuardarProy" disabled data-i18n="guardarProy" data-i18n-title="guardarProy_t">Guardar proyecto</button>
+    <button id="bGuardar" disabled data-i18n="guardarWav">Guardar WAV</button>
+    <button id="bInstalar" hidden data-i18n="instalar" data-i18n-title="instalar_t">Instalar app</button>
   </div>
   <div class="fila">
-    <select id="selFs" title="Calidad (más alta = más memoria)">
+    <select id="selFs" data-i18n-title="calidad_t">
       <option value="22050">22 kHz</option>
       <option value="32000">32 kHz</option>
       <option value="44100">44 kHz</option>
     </select>
-    <select id="selAn" title="Método de análisis del tono. Se usa al abrir el audio.">
-      <option value="1">Análisis preciso (recomendado)</option>
-      <option value="0">Análisis rápido (falla con algunas voces)</option>
+    <select id="selAn" data-i18n-title="an_t">
+      <option value="1" data-i18n="an_preciso">Análisis preciso (recomendado)</option>
+      <option value="0" data-i18n="an_rapido">Análisis rápido (falla con algunas voces)</option>
     </select>
-    <label>Tono <input type="number" id="f0min" value="71" min="40" max="400"> a
+    <label><span data-i18n="lblTono">Tono</span> <input type="number" id="f0min" value="71" min="40" max="400"> <span data-i18n="lblA">a</span>
       <input type="number" id="f0max" value="800" min="200" max="2000"> Hz</label>
   </div>
 </div>
 <div class="panel" id="panelEstirar" data-tab="estirar" hidden>
   <div class="fila">
-    <label>Factor <input type="number" id="factor" value="2" step="0.1" min="0.1"></label>
-    <label><input type="checkbox" id="conservar" checked> Conservar resto</label>
-    <button id="bEstirar" disabled>Estirar</button>
+    <label><span data-i18n="factor">Factor</span> <input type="number" id="factor" value="2" step="0.1" min="0.1"></label>
+    <label><input type="checkbox" id="conservar" checked> <span data-i18n="conservar">Conservar resto</span></label>
+    <button id="bEstirar" disabled data-i18n="estirar">Estirar</button>
   </div>
   <span class="sep"></span>
   <div class="fila">
-    <button id="bBorrar" disabled title="Borra el segmento elegido (herramienta Mover) o el tramo seleccionado">Borrar</button>
-    <label><input type="checkbox" id="cerrar" checked> Cerrar hueco</label>
+    <button id="bBorrar" disabled data-i18n="borrar" data-i18n-title="borrar_t">Borrar</button>
+    <label><input type="checkbox" id="cerrar" checked> <span data-i18n="cerrar">Cerrar hueco</span></label>
   </div>
 </div>
 <div class="panel" id="panelAfinar" data-tab="afinar" hidden>
   <div class="fila">
-    <button id="bAfinar" disabled title="Lleva cada nota cantada a su nota exacta (en la selección, o en todo el audio si no hay selección)">Afinar a la nota</button>
-    <select id="modoAfinar" title="Cómo dejar cada nota">
-      <option value="0">Nota exacta (plana)</option>
-      <option value="0.5">Con algo de vibrato</option>
-      <option value="1">Solo corregir desafinación</option>
+    <button id="bAfinar" disabled data-i18n="afinar" data-i18n-title="afinar_t">Afinar a la nota</button>
+    <select id="modoAfinar" data-i18n-title="modoAfinar_t">
+      <option value="0" data-i18n="m_plana">Nota exacta (plana)</option>
+      <option value="0.5" data-i18n="m_vibrato">Con algo de vibrato</option>
+      <option value="1" data-i18n="m_corregir">Solo corregir desafinación</option>
     </select>
-    <label title="Cuánto se acerca a la nota exacta"><input type="number" id="fuerza" value="100" min="0" max="100" step="5">%</label>
-    <button id="bTonoOrig" disabled title="Vuelve al tono original en la selección (o en todo el audio)">Tono original</button>
+    <label data-i18n-title="fuerza_t"><input type="number" id="fuerza" value="100" min="0" max="100" step="5">%</label>
+    <button id="bTonoOrig" disabled data-i18n="tonoOrig" data-i18n-title="tonoOrig_t">Tono original</button>
   </div>
 </div>
 <div class="panel" id="panelEfectos" data-tab="efectos" hidden>
   <div class="fila">
-    <span class="grupo">Llevar a otra nota</span>
-    <select id="modoNota" title="Cómo llevar la zona a la nota">
-      <option value="deslizar">Deslizar hasta la nota</option>
-      <option value="mover">Saltar a la nota</option>
-      <option value="semis">Subir / bajar semitonos</option>
+    <span class="grupo" data-i18n="llevar">Llevar a otra nota</span>
+    <select id="modoNota" data-i18n-title="modoNota_t">
+      <option value="deslizar" data-i18n="n_deslizar">Deslizar hasta la nota</option>
+      <option value="mover" data-i18n="n_saltar">Saltar a la nota</option>
+      <option value="semis" data-i18n="n_semis">Subir / bajar semitonos</option>
     </select>
-    <select id="notaDestino" title="Nota de destino"></select>
-    <label id="lblSemis" hidden><input type="number" id="semitonos" value="2" step="0.5" min="-24" max="24"> semitonos</label>
-    <button id="bNota" disabled title="Se aplica a la selección (o al segmento elegido con Mover)">Aplicar</button>
+    <select id="notaDestino" data-i18n-title="notaDestino_t"></select>
+    <label id="lblSemis" hidden><input type="number" id="semitonos" value="2" step="0.5" min="-24" max="24"> <span data-i18n="semitonos">semitonos</span></label>
+    <button id="bNota" disabled data-i18n="aplicar" data-i18n-title="aplicarZona_t">Aplicar</button>
   </div>
   <span class="sep"></span>
   <div class="fila">
-    <span class="grupo">Vibrato</span>
-    <label title="Cuánto sube y baja el tono hacia cada lado. 50 = medio semitono.">±<input type="number" id="vibCents" value="40" min="0" max="300" step="5"> cents</label>
-    <label title="Ciclos por segundo. En el canto suele estar entre 4,5 y 7.">Vel. <input type="number" id="vibHz" value="5.5" min="1" max="12" step="0.5"> Hz</label>
-    <label title="Segundos que tarda en llegar a la cantidad completa. 0 = entra de golpe.">Entrada <input type="number" id="vibEntrada" value="0.4" min="0" max="10" step="0.1"> s</label>
-    <label title="Segundos que tarda en apagarse al final de la zona. 0 = corta de golpe.">Salida <input type="number" id="vibSalida" value="0.1" min="0" max="10" step="0.1"> s</label>
-    <button id="bVibrato" disabled title="Se aplica a la selección (o al segmento elegido con Mover)">Poner vibrato</button>
-    <button id="bQuitarVib" disabled title="Lo quita en la selección, o en todo el audio si no hay selección">Quitar vibrato</button>
+    <span class="grupo" data-i18n="vibrato">Vibrato</span>
+    <label data-i18n-title="vibCents_t">±<input type="number" id="vibCents" value="40" min="0" max="300" step="5"> cents</label>
+    <label data-i18n-title="vibHz_t"><span data-i18n="vel">Vel.</span> <input type="number" id="vibHz" value="5.5" min="1" max="12" step="0.5"> Hz</label>
+    <label data-i18n-title="vibEntrada_t"><span data-i18n="entrada">Entrada</span> <input type="number" id="vibEntrada" value="0.4" min="0" max="10" step="0.1"> s</label>
+    <label data-i18n-title="vibSalida_t"><span data-i18n="salida">Salida</span> <input type="number" id="vibSalida" value="0.1" min="0" max="10" step="0.1"> s</label>
+    <button id="bVibrato" disabled data-i18n="ponerVib" data-i18n-title="aplicarZona_t">Poner vibrato</button>
+    <button id="bQuitarVib" disabled data-i18n="quitarVib" data-i18n-title="quitarVib_t">Quitar vibrato</button>
   </div>
   <span class="sep"></span>
   <div class="fila">
-    <span class="grupo">Volumen</span>
-    <button id="bFadeIn" disabled title="El volumen sube de 0 al normal a lo largo de la selección">Fade in</button>
-    <button id="bFadeOut" disabled title="El volumen baja del normal a 0 a lo largo de la selección">Fade out</button>
-    <label title="Subir o bajar el volumen de la selección. -6 dB es la mitad."><input type="number" id="volDb" value="-3" min="-60" max="24" step="1"> dB</label>
-    <button id="bVolumen" disabled>Aplicar</button>
-    <button id="bVolOrig" disabled title="Vuelve al volumen original en la selección, o en todo el audio si no hay selección">Volumen original</button>
+    <span class="grupo" data-i18n="volumen">Volumen</span>
+    <button id="bFadeIn" disabled data-i18n="fadeIn" data-i18n-title="fadeIn_t">Fade in</button>
+    <button id="bFadeOut" disabled data-i18n="fadeOut" data-i18n-title="fadeOut_t">Fade out</button>
+    <label data-i18n-title="volDb_t"><input type="number" id="volDb" value="-3" min="-60" max="24" step="1"> dB</label>
+    <button id="bVolumen" disabled data-i18n="aplicar">Aplicar</button>
+    <button id="bVolOrig" disabled data-i18n="volOrig" data-i18n-title="volOrig_t">Volumen original</button>
   </div>
 </div>
 </div>
 </div>
 <div id="zona"><canvas id="c"></canvas></div>
 <div id="pie">
-  <input type="range" id="desp" min="0" max="0" step="0.01" value="0" title="Desplazamiento en el tiempo">
-  <span id="estado">Abrí un audio para empezar.</span>
+  <input type="range" id="desp" min="0" max="0" step="0.01" value="0" data-i18n-title="desp_t">
+  <span id="estado"></span>
+  <select id="selIdioma" data-i18n-title="idioma_t" aria-label="Language"></select>
 </div>
 
+<script src="i18n.js"></script>
 <script src="editor.js"></script>
 <script>
 (() => {
@@ -197,7 +202,7 @@ worker.onmessage = (e) => {
   e.data.error ? p.rej(new Error(e.data.error)) : p.res(e.data);
 };
 worker.onerror = (e) => {
-  setEstado('Error del motor: ' + (e.message || 'no se pudo cargar world.js (¿ya compilaste el WebAssembly?)'));
+  setEstadoTxt(t('errMotor', { m: e.message || t('errMotorDef') }));
 };
 function llamar(msg, transfer) {
   return new Promise((res, rej) => {
@@ -220,7 +225,13 @@ const S = {
 };
 window.estirador = { estado: () => S, abrirTab: (n) => abrirTab(n) };  // solo para pruebas automaticas
 
-function setEstado(t) { $('estado').textContent = t; }
+const t = (k, p) => I18N.t(k, p);
+// El estado se guarda como clave: si se cambia de idioma, el mensaje actual se vuelve a mostrar traducido.
+let estadoAct = null;
+function setEstado(k, p) { estadoAct = [k, p]; $('estado').textContent = t(k, p); }
+function setEstadoTxt(x) { estadoAct = null; $('estado').textContent = x; }
+const zonaIn = (z) => t('zona_' + z + '_in'), zonaDe = (z) => t('zona_' + z + '_de');
+const selOTodo = () => (S.sel ? 'sel' : 'todo');
 function habilitar() {
   const ok = !!S.est && !S.ocupado;
   ['bEstirar', 'bPlay', 'bGuardar', 'bMenos', 'bMas', 'bBorrar', 'bAfinar', 'bTonoOrig', 'bGuardarProy',
@@ -230,7 +241,7 @@ function habilitar() {
   $('bAbrir').disabled = S.ocupado;
   $('bAbrirProy').disabled = S.ocupado;
 }
-function ocupar(t) { S.ocupado = true; if (t) setEstado(t); habilitar(); }
+function ocupar(k) { S.ocupado = true; if (k) setEstado(k); habilitar(); }
 function liberar() { S.ocupado = false; habilitar(); }
 
 // ---------- Geometria ----------
@@ -272,7 +283,7 @@ function dibujar() {
   cx.fillRect(0, 0, W, H);
   if (!S.est) {
     cx.fillStyle = '#888'; cx.font = '16px system-ui'; cx.textAlign = 'center';
-    cx.fillText('Abrí un audio para empezar', W / 2, H / 2);
+    cx.fillText(t('canvasVacio'), W / 2, H / 2);
     return;
   }
   const fp = S.fp;
@@ -433,7 +444,7 @@ $('archivoProy').onchange = async (e) => {
 async function abrir(archivo) {
   try {
     parar();
-    ocupar('Leyendo audio…');
+    ocupar('leyendoAudio');
     const fs = parseInt($('selFs').value, 10);
     const ab = await archivo.arrayBuffer();
     const tmp = new (window.AudioContext || window.webkitAudioContext)();
@@ -454,14 +465,14 @@ async function abrir(archivo) {
     }, null, archivo.name.replace(/\.[^.]*$/, '') || 'audio');
   } catch (err) {
     liberar();
-    setEstado('No se pudo abrir el audio: ' + err.message);
+    setEstado('noAbrirAudio', { m: err.message });
   }
 }
 
 async function abrirProyecto(archivo) {
   try {
     parar();
-    ocupar('Leyendo proyecto…');
+    ocupar('leyendoProy');
     const p = Editor.leerProyecto(await archivo.arrayBuffer());
     if ([...$('selFs').options].some((o) => o.value === String(p.fs))) $('selFs').value = String(p.fs);
     $('selAn').value = p.harvest ? '1' : '0';
@@ -471,7 +482,7 @@ async function abrirProyecto(archivo) {
                  archivo.name.replace(/\.[^.]*$/, '') || 'proyecto');
   } catch (err) {
     liberar();
-    setEstado('No se pudo abrir el proyecto: ' + err.message);
+    setEstado('noAbrirProy', { m: err.message });
   }
 }
 
@@ -485,9 +496,8 @@ async function cargar(audio16, fs, par, estRestaurado, nombre) {
   const cuadros = seg * 1000 / S.fp;
   const bins = fs <= 24000 ? 513 : 1025;
   const mb = cuadros * bins * 8 * 4 / 1e6;
-  if (mb > 500 && !confirm('Este audio necesita unos ' + Math.round(mb) + ' MB de memoria. ' +
-      'En un teléfono puede fallar. ¿Continuar? (Probá con menos calidad o un audio más corto.)')) {
-    liberar(); setEstado('Cancelado.'); return;
+  if (mb > 500 && !confirm(t('memoria', { mb: Math.round(mb) }))) {
+    liberar(); setEstado('cancelado'); return;
   }
 
   // Picos por cuadro (para dibujar la onda)
@@ -500,7 +510,7 @@ async function cargar(audio16, fs, par, estRestaurado, nombre) {
     if (v > picos[k]) picos[k] = v;
   }
 
-  setEstado('Analizando con WORLD… (puede tardar un rato en audios largos)');
+  setEstado('analizando');
   const r = await llamar({
     cmd: 'analizar', x, fs, fp: S.fp, f0min: par.f0min, f0max: par.f0max, harvest: par.harvest,
   }, [x.buffer]);
@@ -509,7 +519,7 @@ async function cargar(audio16, fs, par, estRestaurado, nombre) {
   if (estRestaurado) {
     let mx = -1;
     for (let j = 0; j < estRestaurado.mapa.length; j++) if (estRestaurado.mapa[j] > mx) mx = estRestaurado.mapa[j];
-    if (mx > r.cuadros - 1 + 1e-6) throw new Error('el proyecto no coincide con el análisis del audio');
+    if (mx > r.cuadros - 1 + 1e-6) throw new Error(t('proyNoCoincide'));
     est = Editor.asegurarCanales(estRestaurado);
   }
 
@@ -528,8 +538,7 @@ async function cargar(audio16, fs, par, estRestaurado, nombre) {
   if (S.mHi - S.mLo < 24) { const c = (S.mHi + S.mLo) / 2; S.mLo = Math.floor(c - 12); S.mHi = Math.ceil(c + 12); }
 
   recalcular(); limitarScroll(); liberar(); dibujar();
-  setEstado(estRestaurado ? 'Proyecto abierto. Seguí donde lo dejaste.'
-                          : 'Listo. Arrastrá sobre la onda para elegir un tramo y apretá Estirar.');
+  setEstado(estRestaurado ? 'proyAbierto' : 'listo');
 }
 
 function descargar(buffer, nombre, tipo) {
@@ -547,7 +556,7 @@ $('bGuardarProy').onclick = () => {
     cuadrosOrig: S.cuadrosOrig, audio: S.audio16, est: S.est,
   });
   descargar(buf, S.nombre + '.estirador', 'application/octet-stream');
-  setEstado('Proyecto guardado como ' + S.nombre + '.estirador. Para seguir después, usá "Abrir proyecto".');
+  setEstado('proyGuardado', { n: S.nombre });
 };
 
 // ---------- Historial ----------
@@ -561,40 +570,40 @@ $('bDeshacer').onclick = () => {
   const h = S.hist.pop();
   S.est = h.est; S.sel = h.sel; S.seg = null; S.sucio = true;
   recalcular(); limitarScroll(); habilitar(); dibujar();
-  setEstado('Deshecho.');
+  setEstado('deshecho');
 };
 
 // ---------- Estirar ----------
 $('bEstirar').onclick = () => {
   if (!S.est || S.ocupado) return;
-  if (!S.sel) { setEstado('Primero arrastrá sobre la onda para elegir el tramo (herramienta Seleccionar).'); return; }
+  if (!S.sel) { setEstado('primeroTramo'); return; }
   const factor = parseFloat($('factor').value);
-  if (!(factor > 0)) { setEstado('El factor no es válido.'); return; }
+  if (!(factor > 0)) { setEstado('factorInvalido'); return; }
   const conservar = $('conservar').checked;
   const r = Editor.estirar(S.est, S.sel.a * 1000 / S.fp, S.sel.b * 1000 / S.fp, factor, conservar);
-  if (!r) { setEstado('El tramo es demasiado corto.'); return; }
+  if (!r) { setEstado('tramoCorto'); return; }
   guardarHist();
   S.est = r.est; S.seg = null;
   S.sel = { a: r.nuevoA * S.fp / 1000, b: r.nuevoB * S.fp / 1000 };
   if (!conservar) S.t0 = 0;
   S.sucio = true;
   recalcular(); limitarScroll(); dibujar();
-  setEstado('Tramo estirado x' + factor + '. Apretá Reproducir para escucharlo (se sintetiza en ese momento).');
+  setEstado('estirado', { f: factor });
 };
 
 // ---------- Borrar ----------
 $('bBorrar').onclick = () => {
   if (!S.est || S.ocupado) return;
   let c0, c1, que;
-  if (S.herr === 'mover' && S.seg) { c0 = S.seg.c0; c1 = S.seg.c1; que = 'segmento'; }
-  else if (S.sel) { c0 = Math.round(S.sel.a * 1000 / S.fp); c1 = Math.round(S.sel.b * 1000 / S.fp); que = 'tramo'; }
-  else { setEstado('Elegí qué borrar: tocá un segmento con la herramienta Mover, o arrastrá un tramo con Seleccionar.'); return; }
+  if (S.herr === 'mover' && S.seg) { c0 = S.seg.c0; c1 = S.seg.c1; que = 'seg'; }
+  else if (S.sel) { c0 = Math.round(S.sel.a * 1000 / S.fp); c1 = Math.round(S.sel.b * 1000 / S.fp); que = 'tra'; }
+  else { setEstado('elegirBorrar'); return; }
   const r = Editor.borrar(S.est, c0, c1, $('cerrar').checked);
-  if (!r) { setEstado('No se puede borrar eso (quedaría vacío).'); return; }
+  if (!r) { setEstado('noBorrar'); return; }
   guardarHist();
   S.est = r.est; S.seg = null; S.sel = null; S.sucio = true;
   recalcular(); limitarScroll(); habilitar(); dibujar();
-  setEstado('Borrado el ' + que + ($('cerrar').checked ? ' y cerrado el hueco.' : ' (quedó en silencio).'));
+  setEstado('borrado_' + que + '_' + ($('cerrar').checked ? 'c' : 's'));
 };
 
 // ---------- Afinar a la nota ----------
@@ -613,12 +622,11 @@ $('bAfinar').onclick = () => {
   });
   if (!r.notas) {
     S.hist.pop(); habilitar();
-    setEstado('No encontré voz para afinar en ' + (S.sel ? 'la selección.' : 'el audio.'));
+    setEstado('sinVozAfinar_' + selOTodo());
     return;
   }
   S.sucio = true; recalcular(); habilitar(); dibujar();
-  setEstado('Afinadas ' + r.notas + (r.notas === 1 ? ' nota' : ' notas') + (S.sel ? ' dentro de la selección' : ' en todo el audio') +
-            '. Escuchalo con Reproducir; la curva gris es el tono original.');
+  setEstado('afinadas_' + (r.notas === 1 ? '1' : 'n') + '_' + selOTodo(), { n: r.notas });
 };
 $('bTonoOrig').onclick = () => {
   if (!S.est || S.ocupado) return;
@@ -626,16 +634,16 @@ $('bTonoOrig').onclick = () => {
   guardarHist();
   Editor.restablecerTono(S.est, a, b);
   S.sucio = true; recalcular(); habilitar(); dibujar();
-  setEstado('Tono original restablecido' + (S.sel ? ' en la selección.' : ' en todo el audio.'));
+  setEstado('tonoRest_' + selOTodo());
 };
 
 // ---------- Efectos sobre una zona: llevar a otra nota, vibrato, volumen ----------
 // La zona es el segmento elegido (si la herramienta es Mover) o la seleccion de tiempo.
 function zonaEfecto() {
-  if (S.herr === 'mover' && S.seg) return { a: S.seg.c0, b: S.seg.c1 - 1, que: 'el segmento' };
-  if (S.sel) return { a: S.sel.a * 1000 / S.fp, b: S.sel.b * 1000 / S.fp, que: 'la selección' };
-  if (S.seg) return { a: S.seg.c0, b: S.seg.c1 - 1, que: 'el segmento' };
-  setEstado('Primero elegí una zona: arrastrá sobre la onda con Seleccionar (o tocá un segmento con Mover).');
+  if (S.herr === 'mover' && S.seg) return { a: S.seg.c0, b: S.seg.c1 - 1, que: 'seg' };
+  if (S.sel) return { a: S.sel.a * 1000 / S.fp, b: S.sel.b * 1000 / S.fp, que: 'sel' };
+  if (S.seg) return { a: S.seg.c0, b: S.seg.c1 - 1, que: 'seg' };
+  setEstado('primeroZona');
   return null;
 }
 // Aplica `fn(zona)` a la zona con su paso de Deshacer. Si fn devuelve { cuadros: 0 } es que no
@@ -648,11 +656,12 @@ function aplicarEfecto(fn, mensaje) {
   const r = fn(z);
   if (r && r.cuadros === 0) {
     S.hist.pop(); habilitar();
-    setEstado('No encontré voz en ' + z.que + ': no hay nada para cambiar.');
+    setEstado('sinVozZona', { zona: zonaIn(z.que) });
     return;
   }
   S.sucio = true; recalcular(); habilitar(); dibujar();
-  setEstado(mensaje(z, r));
+  const [k, p] = mensaje(z, r);
+  setEstado(k, p);
 }
 
 (function llenarNotas() {
@@ -672,27 +681,25 @@ $('modoNota').onchange = () => {
 
 $('bNota').onclick = () => {
   const modo = $('modoNota').value, nota = parseInt($('notaDestino').value, 10), st = parseFloat($('semitonos').value);
-  if (modo === 'semis' && isNaN(st)) { setEstado('Poné cuántos semitonos subir o bajar.'); return; }
+  if (modo === 'semis' && isNaN(st)) { setEstado('poneSemis'); return; }
   const nombre = Editor.nombreNota(nota);
   aplicarEfecto(
     (z) => modo === 'deslizar' ? Editor.deslizarANota(S.est, S.f0, z.a, z.b, nota, true)
          : modo === 'mover' ? Editor.moverANota(S.est, S.f0, z.a, z.b, nota)
          : Editor.transponer(S.est, S.f0, z.a, z.b, st),
-    (z) => modo === 'deslizar' ? 'El tono de ' + z.que + ' se desliza de a poco hasta ' + nombre + '. Escuchalo con Reproducir.'
-         : modo === 'mover' ? 'El tono de ' + z.que + ' saltó a ' + nombre + ' (conserva su vibrato y sus inflexiones).'
-         : 'Subido ' + st + ' semitonos en ' + z.que + '.');
+    (z) => modo === 'deslizar' ? ['nota_deslizar', { zona: zonaDe(z.que), nota: nombre }]
+         : modo === 'mover' ? ['nota_saltar', { zona: zonaDe(z.que), nota: nombre }]
+         : ['nota_semis', { st, zona: zonaIn(z.que) }]);
 };
 
 $('bVibrato').onclick = () => {
   const cents = parseFloat($('vibCents').value), hz = parseFloat($('vibHz').value);
   const ent = parseFloat($('vibEntrada').value), sal = parseFloat($('vibSalida').value);
-  if (!(cents > 0)) { setEstado('Poné una cantidad mayor que 0 (por ejemplo 40 cents).'); return; }
+  if (!(cents > 0)) { setEstado('vibCantidad'); return; }
   const op = { cents, hz: isNaN(hz) || hz <= 0 ? 5.5 : hz, entrada: isNaN(ent) ? 0 : ent, salida: isNaN(sal) ? 0.06 : sal, fp: S.fp };
   aplicarEfecto(
     (z) => Editor.aplicarVibrato(S.est, z.a, z.b, op),
-    (z) => 'Vibrato de ±' + cents + ' cents a ' + op.hz + ' Hz en ' + z.que +
-           (op.entrada > 0 ? ', entrando de a poco durante ' + op.entrada + ' s.' : ', entrando de golpe.') +
-           ' Escuchalo con Reproducir; la curva azul muestra el vibrato.');
+    (z) => [op.entrada > 0 ? 'vib_gradual' : 'vib_golpe', { c: cents, hz: op.hz, ent: op.entrada, zona: zonaIn(z.que) }]);
 };
 $('bQuitarVib').onclick = () => {
   if (!S.est || S.ocupado) return;
@@ -700,17 +707,17 @@ $('bQuitarVib').onclick = () => {
   guardarHist();
   Editor.quitarVibrato(S.est, a, b);
   S.sucio = true; recalcular(); habilitar(); dibujar();
-  setEstado('Vibrato quitado' + (S.sel ? ' en la selección.' : ' en todo el audio.'));
+  setEstado('vibQuitado_' + selOTodo());
 };
 
 $('bFadeIn').onclick = () => aplicarEfecto((z) => Editor.fade(S.est, z.a, z.b, 'in'),
-  (z) => 'Fade in en ' + z.que + ': el volumen sube de 0 al normal.');
+  (z) => ['fadeIn_msg', { zona: zonaIn(z.que) }]);
 $('bFadeOut').onclick = () => aplicarEfecto((z) => Editor.fade(S.est, z.a, z.b, 'out'),
-  (z) => 'Fade out en ' + z.que + ': el volumen baja del normal a 0.');
+  (z) => ['fadeOut_msg', { zona: zonaIn(z.que) }]);
 $('bVolumen').onclick = () => {
   const db = parseFloat($('volDb').value);
-  if (isNaN(db)) { setEstado('Poné cuántos dB subir o bajar (por ejemplo -3).'); return; }
-  aplicarEfecto((z) => Editor.volumen(S.est, z.a, z.b, db), (z) => 'Volumen ' + (db > 0 ? '+' : '') + db + ' dB en ' + z.que + '.');
+  if (isNaN(db)) { setEstado('poneDb'); return; }
+  aplicarEfecto((z) => Editor.volumen(S.est, z.a, z.b, db), (z) => ['vol_msg', { db: (db > 0 ? '+' : '') + db, zona: zonaIn(z.que) }]);
 };
 $('bVolOrig').onclick = () => {
   if (!S.est || S.ocupado) return;
@@ -718,12 +725,12 @@ $('bVolOrig').onclick = () => {
   guardarHist();
   Editor.restablecerVolumen(S.est, a, b);
   S.sucio = true; recalcular(); habilitar(); dibujar();
-  setEstado('Volumen original' + (S.sel ? ' en la selección.' : ' en todo el audio.'));
+  setEstado('volOrig_' + selOTodo());
 };
 
 // ---------- Sintesis, reproduccion, guardado ----------
 async function renderizar() {
-  setEstado('Sintetizando con WORLD…');
+  setEstado('sintetizando');
   const e = S.est;
   const mapa = e.mapa.slice(), semis = Editor.semitonosTotales(e), form = e.form.slice();   // tono = cambios + vibrato
   const gain = e.gain.slice();
@@ -738,7 +745,7 @@ async function renderizar() {
 async function asegurarRender() {
   if (!S.sucio && S.rendered) return true;
   try { ocupar(); await renderizar(); liberar(); return true; }
-  catch (err) { liberar(); setEstado('Error al sintetizar: ' + err.message); return false; }
+  catch (err) { liberar(); setEstado('errSintetizar', { m: err.message }); return false; }
 }
 
 async function reproducir() {
@@ -758,14 +765,17 @@ async function reproducir() {
   src.start(0, ini, fin - ini);
   S.src = src; S.sonando = true; S.playIni = ini; S.tIni = ctx.currentTime;
   src.onended = () => { if (S.src === src) parar(); };
-  $('bPlay').innerHTML = '■<span class="lbl"> Detener</span>';
-  setEstado('Reproduciendo…');
+  etiquetaPlay();
+  setEstado('reproduciendo');
   animar();
+}
+function etiquetaPlay() {
+  $('bPlay').innerHTML = (S.sonando ? '■' : '▶') + '<span class="lbl"> ' + t(S.sonando ? 'detener' : 'reproducir') + '</span>';
 }
 function parar() {
   if (S.src) { try { S.src.stop(); } catch (_) { /* ya parado */ } S.src = null; }
   S.sonando = false; S.playT = null;
-  $('bPlay').innerHTML = '▶<span class="lbl"> Reproducir</span>';
+  etiquetaPlay();
   dibujar();
 }
 function animar() {
@@ -780,23 +790,17 @@ $('bGuardar').onclick = async () => {
   if (!S.est || S.ocupado) return;
   if (!(await asegurarRender())) return;
   descargar(Editor.aWav(S.rendered, S.fs), 'estirado.wav', 'audio/wav');
-  setEstado('Guardado como estirado.wav');
+  setEstado('guardadoWav');
 };
 
 // ---------- Herramientas ----------
-const TEXTO_HERR = {
-  sel: 'Seleccionar: arrastrá para elegir un tramo; arrastrá los bordes naranjas para ajustarlo.',
-  tono: 'Tono: arrastrá sobre las notas para dibujar el tono (solo donde hay voz).',
-  cortar: 'Cortar: tocá donde quieras partir el audio (podés arrastrar para ajustar antes de soltar).',
-  mover: 'Mover: tocá un segmento para elegirlo y arrastralo a izquierda o derecha. Con Borrar lo sacás.',
-};
 function herramienta(h) {
   S.herr = h;
   if (h !== 'mover') S.seg = null;
   [['sel', 'tSel'], ['tono', 'tTono'], ['cortar', 'tCortar'], ['mover', 'tMover']]
     .forEach(([k, id]) => $(id).classList.toggle('on', h === k));
   cv.style.cursor = h === 'mover' ? 'grab' : 'crosshair';
-  setEstado(TEXTO_HERR[h]);
+  setEstado('h_' + h);
   dibujar();
 }
 $('tSel').onclick = () => herramienta('sel');
@@ -877,23 +881,23 @@ function aplicarCorte() {
   const j = S.cortePrev;
   S.cortePrev = null;
   const e = Editor.dividir(S.est, j);
-  if (!e) { setEstado('No se puede cortar ahí: está pegado al borde o a otro corte.'); return; }
+  if (!e) { setEstado('noCortar'); return; }
   guardarHist();
   S.est = e;
-  setEstado('Corte agregado en ' + (j * S.fp / 1000).toFixed(2) + ' s. Con la herramienta Mover podés arrastrar cada segmento.');
+  setEstado('corteAgregado', { s: (j * S.fp / 1000).toFixed(2) });
 }
 function aplicarMover() {
   const seg = S.seg, d = S.moverDelta;
   S.moverDelta = 0;
   cv.style.cursor = 'grab';
   if (!seg) return;
-  if (!d) { setEstado('Segmento elegido (' + ((seg.c1 - seg.c0) * S.fp / 1000).toFixed(2) + ' s). Arrastralo para moverlo, o apretá Borrar.'); return; }
+  if (!d) { setEstado('segElegido', { s: ((seg.c1 - seg.c0) * S.fp / 1000).toFixed(2) }); return; }
   const r = Editor.mover(S.est, seg.c0, seg.c1, d);
   if (!r) return;
   guardarHist();
   S.est = r.est; S.seg = { c0: r.c0, c1: r.c1 }; S.sucio = true;
   recalcular(); limitarScroll();
-  setEstado('Segmento movido. Donde estaba quedó en silencio.');
+  setEstado('segMovido');
 }
 
 function soltar() {
@@ -955,11 +959,24 @@ cv.addEventListener('pointerdown', () => { if (S.tab && pantallaBaja()) abrirTab
 // El lienzo cambia de tamaño al abrir/cerrar un panel o girar el telefono.
 if ('ResizeObserver' in window) new ResizeObserver(ajustar).observe($('zona'));
 window.addEventListener('resize', ajustar);
+// Selector de idioma: se detecta el del navegador, se recuerda la eleccion y todo se vuelve a escribir al cambiar.
+(function () {
+  const sel = $('selIdioma');
+  I18N.lista().forEach((l) => { const o = document.createElement('option'); o.value = l.codigo; o.textContent = l.nombre; sel.appendChild(o); });
+  sel.onchange = () => I18N.poner(sel.value);
+  I18N.alCambiar(() => {
+    sel.value = I18N.actual();
+    etiquetaPlay();
+    if (estadoAct) $('estado').textContent = t(estadoAct[0], estadoAct[1]);
+    dibujar();
+  });
+  I18N.iniciar();
+})();
 ajustar();
 abrirTab(pantallaBaja() ? null : 'estirar');
 habilitar();
 herramienta('sel');
-setEstado('Abrí un audio para empezar.');
+setEstado('inicio');
 })();
 </script>
 </body>

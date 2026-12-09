@@ -1,8 +1,8 @@
 // Service worker: deja la app disponible sin conexion.
 // Estrategia "primero la red, y si no hay, lo guardado": con internet siempre se ve la ultima
 // version publicada; sin internet se abre la copia guardada la ultima vez.
-const CACHE = 'estirador-v1';
-const ARCHIVOS = ['./', 'index.html', 'editor.js', 'worker.js', 'world.js',
+const CACHE = 'estirador-v2';
+const ARCHIVOS = ['./', 'index.html', 'editor.js', 'i18n.js', 'worker.js', 'world.js',
                   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

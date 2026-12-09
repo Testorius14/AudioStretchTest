@@ -33,7 +33,7 @@ const srv = http.createServer((req, res) => {
 (async () => {
   await new Promise((r) => srv.listen(8767, r));
   const nav = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const ctxt = await nav.newContext({ viewport: { width: 1100, height: 700 }, acceptDownloads: true });
+  const ctxt = await nav.newContext({ locale: 'es-ES', viewport: { width: 1100, height: 700 }, acceptDownloads: true });
   const pag = await ctxt.newPage();
   require('./util_tabs')(pag);
   const errores = [];

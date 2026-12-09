@@ -33,7 +33,7 @@ const srv = http.createServer((req, res) => {
 (async () => {
   await new Promise((r) => srv.listen(8766, r));
   const nav = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const ctxt = await nav.newContext({ viewport: { width: 1100, height: 650 }, acceptDownloads: true });
+  const ctxt = await nav.newContext({ locale: 'es-ES', viewport: { width: 1100, height: 650 }, acceptDownloads: true });
   const pag = await ctxt.newPage();
   require('./util_tabs')(pag);
   const errores = [];
@@ -224,8 +224,8 @@ const srv = http.createServer((req, res) => {
   await pag.reload();
   await pag.waitForTimeout(300);
   check(await pag.evaluate(() => !!navigator.serviceWorker.controller), 'el service worker controla la pagina');
-  const guardados = await pag.evaluate(() => caches.open('estirador-v1').then((c) => c.keys()).then((k) => k.map((r) => new URL(r.url).pathname)));
-  for (const f of ['/index.html', '/editor.js', '/worker.js', '/world.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'])
+  const guardados = await pag.evaluate(() => caches.open('estirador-v2').then((c) => c.keys()).then((k) => k.map((r) => new URL(r.url).pathname)));
+  for (const f of ['/index.html', '/editor.js', '/i18n.js', '/worker.js', '/world.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'])
     check(guardados.includes(f) || (f === '/index.html' && guardados.includes('/')), 'guardado para uso sin conexion: ' + f);
 
   console.log('Sin conexion');

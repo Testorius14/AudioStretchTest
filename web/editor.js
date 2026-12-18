@@ -79,7 +79,9 @@
     if (!(factor > 0) || b - a < 2) return null;
     const largo = (b - a) * factor;
     const total = conservar ? a + largo + (ultimo - b) + 1 : largo + 1;
-    const out = Math.max(2, Math.floor(total));
+    // Hacia arriba (con tolerancia): con floor se perdia hasta un cuadro del final en cada estirado.
+    // Los cuadros que sobran caen pasado el ultimo y se quedan en el ultimo (limitar).
+    const out = Math.max(2, Math.ceil(total - 1e-9));
     const setC = new Set(est.cortes || []);
     const nuevo = { mapa: new Float64Array(out) }, orig = {};
     for (const k of NOMBRES_CANALES) { nuevo[k] = new Float64Array(out); orig[k] = canal(est, k); }

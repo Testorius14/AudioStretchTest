@@ -36,6 +36,7 @@
   #desp { flex: 1; min-width: 80px; padding: 0; }
   #estado { flex: 3; font-size: 13px; }
   #selIdioma { flex: none; max-width: 130px; padding: 4px 6px; }
+  #bModoPlay { flex: none; padding: 4px 8px; }
 
   /* Barra principal: lo que se usa todo el tiempo, en una sola fila. Las pestañas de la derecha
      abren los demas controles (archivo, estirar, afinar, efectos) solo cuando hacen falta. */
@@ -58,7 +59,7 @@
     #paneles { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100vh - 100px);
                overflow-y: auto; box-shadow: 0 6px 14px #0009; }
     #pie { padding: 3px 6px; gap: 8px; flex-direction: row; align-items: center; }
-    #selIdioma { padding: 2px 4px; font-size: 12px; }
+    #selIdioma, #bModoPlay { padding: 2px 6px; font-size: 12px; }
     #estado { flex: 3; font-size: 12px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
     #zona { min-height: 0; }
     #bPlay .lbl { display: none; }
@@ -178,6 +179,7 @@
 <div id="pie">
   <input type="range" id="desp" min="0" max="0" step="0.01" value="0" data-i18n-title="desp_t">
   <span id="estado"></span>
+  <button id="bModoPlay" data-i18n-title="modoPlay_t"></button>
   <select id="selIdioma" data-i18n-title="idioma_t" aria-label="Language"></select>
 </div>
 
@@ -759,16 +761,24 @@ async function reproducir() {
   const src = ctx.createBufferSource();
   src.buffer = buf; src.connect(ctx.destination);
   const dur = S.rendered.length / S.fs;
-  const rango = (S.herr === 'mover' && S.seg) ? { a: S.seg.c0 * S.fp / 1000, b: S.seg.c1 * S.fp / 1000 } : S.sel;
+  const rango = S.playTodo ? null : (S.herr === 'mover' && S.seg) ? { a: S.seg.c0 * S.fp / 1000, b: S.seg.c1 * S.fp / 1000 } : S.sel;
   const ini = rango ? clamp(rango.a, 0, Math.max(0, dur - 0.05)) : 0;
   const fin = rango ? clamp(rango.b, ini + 0.05, dur) : dur;
   src.start(0, ini, fin - ini);
   S.src = src; S.sonando = true; S.playIni = ini; S.tIni = ctx.currentTime;
   src.onended = () => { if (S.src === src) parar(); };
   etiquetaPlay();
-  setEstado('reproduciendo');
+  setEstado(rango ? 'reproduciendoSel' : 'reproduciendo');
   animar();
 }
+// Que reproduce el boton: la seleccion (o el segmento elegido) o todo el audio. Se recuerda.
+try { S.playTodo = localStorage.getItem('estirador.playTodo') === '1'; } catch (_) { S.playTodo = false; }
+function etiquetaModoPlay() { $('bModoPlay').textContent = t(S.playTodo ? 'playTodo' : 'playSel'); }
+$('bModoPlay').onclick = () => {
+  S.playTodo = !S.playTodo;
+  try { localStorage.setItem('estirador.playTodo', S.playTodo ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
+  etiquetaModoPlay();
+};
 function etiquetaPlay() {
   $('bPlay').innerHTML = (S.sonando ? '■' : '▶') + '<span class="lbl"> ' + t(S.sonando ? 'detener' : 'reproducir') + '</span>';
 }
@@ -966,7 +976,7 @@ window.addEventListener('resize', ajustar);
   sel.onchange = () => I18N.poner(sel.value);
   I18N.alCambiar(() => {
     sel.value = I18N.actual();
-    etiquetaPlay();
+    etiquetaPlay(); etiquetaModoPlay();
     if (estadoAct) $('estado').textContent = t(estadoAct[0], estadoAct[1]);
     dibujar();
   });

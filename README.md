@@ -50,6 +50,14 @@ pantallas altas el panel empuja la onda en vez de taparla. Si la barra no entra,
   app"). En iPhone: Compartir → "Agregar a inicio". Después se abre desde el ícono y funciona sin
   internet.
 
+## Qué reproduce el botón de reproducir
+
+Abajo a la derecha, junto al selector de idioma, hay un botón que alterna entre **Selección** y **Todo**.
+Con "Selección" (lo que viene por defecto), si hay una selección o un segmento elegido con Mover, Reproducir
+suena solo eso y el mensaje de estado lo avisa; con "Todo" suena el audio completo desde el principio aunque
+haya selección. Después de Estirar la selección queda sobre el tramo estirado, así que con "Selección" solo
+se oye ese tramo. La elección se recuerda. `node test/ui_test6.js` lo comprueba.
+
 ## Idiomas
 
 La página está en español, inglés, portugués, francés, alemán, italiano, japonés, chino, coreano y ruso.

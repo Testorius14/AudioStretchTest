@@ -122,6 +122,58 @@ std::vector<double*> filas(std::vector<double>& v, int n, int bins) {
   return r;
 }
 
+
+// Correlacion normalizada entre x[c, c+w) y x[c+lag, c+lag+w). Fuera de rango devuelve -2.
+double correlacion_norm(const double* x, int n, long c, int lag, int w) {
+  if (c < 0 || w < 8 || lag < 1 || c + lag + w > n) return -2.0;
+  double ma = 0, mb = 0;
+  for (int i = 0; i < w; ++i) { ma += x[c + i]; mb += x[c + lag + i]; }
+  ma /= w; mb /= w;
+  double ab = 0, aa = 0, bb = 0;
+  for (int i = 0; i < w; ++i) {
+    const double a = x[c + i] - ma, b = x[c + lag + i] - mb;
+    ab += a * b; aa += a * a; bb += b * b;
+  }
+  return ab / std::sqrt(aa * bb + 1e-12);
+}
+
+// Corrige los errores de octava del detector de tono (el que dice 160 Hz cuando la voz canta a 80 Hz).
+// Si el periodo verdadero es 2T, la senal se parece mas a si misma desplazada 2T que desplazada T.
+// Se decide por tramo sonoro completo (por cuadro suelto saltaria entre 80 y 160 Hz): si la mayoria de
+// los cuadros con senal clara se parecen mas a 2T que a T, se baja una octava el tono de ese tramo.
+void corregir_octavas(const double* x, int n, int fs, const double* t, double* f0, int frames,
+                      double f0_min) {
+  std::vector<double> r1(frames, -2.0), r2(frames, -2.0);
+  for (int i = 0; i < frames; ++i) {
+    if (f0[i] <= 0) continue;
+    const double T = fs / f0[i];
+    const int w = (int)(2.5 * T);
+    const long c = (long)(t[i] * fs) - w / 2;
+    r1[i] = correlacion_norm(x, n, c, (int)std::lround(T), w);
+    r2[i] = correlacion_norm(x, n, c, (int)std::lround(2 * T), w);
+  }
+  int i = 0;
+  while (i < frames) {
+    if (f0[i] <= 0) { ++i; continue; }
+    int j = i;
+    while (j < frames && f0[j] > 0) ++j;
+    int informativos = 0, a_favor = 0;
+    std::vector<double> votos;
+    for (int k = i; k < j; ++k) {
+      if (f0[k] / 2 < f0_min * 0.95 || r2[k] < -1.0 || r1[k] < -1.0) continue;
+      if (std::max(r1[k], r2[k]) < 0.4) continue;
+      ++informativos;
+      if (r2[k] > r1[k] + 0.08 && r2[k] > 0.5) { ++a_favor; votos.push_back(f0[k]); }
+    }
+    if (informativos >= 3 && a_favor >= 0.6 * informativos) {
+      std::sort(votos.begin(), votos.end());
+      const double med = votos[votos.size() / 2];
+      for (int k = i; k < j; ++k)
+        if (f0[k] >= 0.75 * med && f0[k] <= 1.25 * med && f0[k] / 2 >= f0_min * 0.95) f0[k] *= 0.5;
+    }
+    i = j;
+  }
+}
 }  // namespace
 
 // Devuelve la cantidad de cuadros, o un numero negativo si algo falla.
@@ -165,6 +217,8 @@ API int w_analizar(const double* x, int n, int fs, double frame_period, double f
     Dio(xt, n, fs, &opt, nuevo.t.data(), f0_crudo.data());
     StoneMask(xt, n, fs, nuevo.t.data(), f0_crudo.data(), nuevo.frames, nuevo.f0.data());
   }
+
+  corregir_octavas(xt, n, fs, nuevo.t.data(), nuevo.f0.data(), nuevo.frames, f0_min);
 
   CheapTrickOption ct;
   InitializeCheapTrickOption(fs, &ct);

@@ -137,6 +137,12 @@ carpeta `web` con `python -m http.server 8000` (hay que abrirla por http, no con
   y la aperiodicidad siguen usando el audio original. `test/test_nativo.cpp` tiene una prueba con
   un recorte real (`test/emi_rafaga.h`) que fallaba sin el filtro.
 
+- Errores de octava en voces graves: en voces de ~80 Hz el detector a veces dice el doble (160 Hz) en
+  las sílabas fuertes, y la síntesis queda con el tono y la envolvente mal. `corregir_octavas` (en
+  `src/world_wasm.cpp`) compara, en cada tramo sonoro, cuánto se parece la señal a sí misma desplazada un
+  periodo y dos periodos: si la mayoría de los cuadros claros se parecen más a dos, baja el tramo una
+  octava. Solo corrige el tono doble, no el contrario (el detector diciendo la mitad). La prueba usa un
+  recorte real (`test/voz_grave_octava.h`).
 - Aspereza / "susurro": WORLD decide cuadro a cuadro cuánto de la voz es ruido (aperiodicidad). Con
   su umbral por defecto (0,85) daba por ruido la mitad de los cuadros de voces brillantes o con algo
   de ruido de fondo, y al resintetizar sonaban como un susurro aunque el tono estuviera bien

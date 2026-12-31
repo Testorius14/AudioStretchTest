@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "emi_rafaga.h"
+#include "voz_grave_octava.h"
 
 extern "C" {
 int w_analizar(const double*, int, int, double, double, double, int);
@@ -313,6 +314,32 @@ int main() {
     double p_in = periodicidad(soplada), p_out = periodicidad(ysop);
     CHECK(rs == 0 && finito(ysop, &pico_y, &rms_y), "render ok");
     CHECK(p_out < p_in + 0.12, "la salida no es mucho mas tonal que la entrada (periodicidad %.2f frente a %.2f)", p_out, p_in);
+  }
+
+  printf("Error de octava: voz grave que se detectaba al doble\n");
+  {
+    auto mediana_f0 = [&](double t0, double t1) {
+      std::vector<double> v;
+      const double* f0 = w_f0_ptr();
+      double fp = w_frame_period() / 1000.0;
+      for (int j = 0; j < w_cuadros(); ++j)
+        if (j * fp >= t0 && j * fp <= t1 && f0[j] > 0) v.push_back(f0[j]);
+      if (v.size() < 5) return 0.0;
+      std::sort(v.begin(), v.end());
+      return v[v.size() / 2];
+    };
+    std::vector<double> g(VOZ_GRAVE_N);
+    for (int i = 0; i < VOZ_GRAVE_N; ++i) g[i] = VOZ_GRAVE[i] / 32768.0;
+    w_analizar(g.data(), VOZ_GRAVE_N, VOZ_GRAVE_FS, 5.0, 71.0, 800.0, 1);
+    double m = mediana_f0(0.17, 0.27);
+    CHECK(m > 70 && m < 95, "la silaba grave sale cerca de 80 Hz y no de 160 (mediana %.0f Hz)", m);
+    // Una voz que de verdad esta a 160 Hz no debe bajarse una octava.
+    for (double hz : {160.0, 200.0, 300.0}) {
+      auto v = voz(fs, 1.5, hz, 0.0);
+      w_analizar(v.data(), (int)v.size(), fs, 5.0, 71.0, 800.0, 1);
+      double mv = mediana_f0(0.3, 1.2);
+      CHECK(std::fabs(mv - hz) < 0.05 * hz, "voz de %.0f Hz sigue en %.0f Hz (mediana %.0f)", hz, hz, mv);
+    }
   }
 
   printf(fallos ? "\n%d FALLOS\n" : "\nTodo bien\n", fallos);
